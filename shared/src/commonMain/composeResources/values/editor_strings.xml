@@ -1,15 +1,49 @@
 <resources>
-    <string name="editor_title">Audio Editor</string>
+    <string name="editor_title">Audio editor</string>
+    <string name="editor_more">Project options</string>
+
+    <!-- Waveform and playback -->
+    <string name="editor_wave_label">YOUR RECORDING</string>
+    <string name="editor_seek_description">Playback position</string>
     <string name="editor_rewind">Rewind 10 seconds</string>
     <string name="editor_forward">Forward 10 seconds</string>
     <string name="editor_play">Play</string>
     <string name="editor_pause">Pause</string>
-    <string name="editor_seek_description">Playback position</string>
     <string name="editor_error">This file cannot be played.</string>
-    <string name="editor_tool_normalize_subtitle">Fix volume</string>
-    <string name="editor_tool_boost_subtitle">Increase level</string>
+
+    <!-- Tool list -->
+    <string name="editor_section_title">Make it sound like you.</string>
+    <string name="editor_reset">Reset</string>
+    <string name="editor_tool_normalize_subtitle">Set your overall loudness</string>
+    <string name="editor_tool_boost_subtitle">Give quiet audio a lift</string>
+    <string name="editor_tool_balance_subtitle">Smooth the loud and quiet</string>
+    <string name="editor_tool_eq_subtitle">Find the right tone</string>
+    <string name="editor_value_normalize">%1$d LUFS target</string>
+    <string name="editor_value_boost">+%1$d dB</string>
+    <string name="editor_value_off">Off</string>
+    <string name="editor_notice">Your original audio stays untouched.</string>
+
+    <!-- Project menu and reset sheet -->
+    <string name="editor_menu_title">Your project</string>
+    <string name="editor_menu_info">Audio information</string>
+    <string name="editor_menu_open">Open another recording</string>
+    <string name="editor_menu_reset">Reset adjustments</string>
+    <string name="editor_reset_title">Reset your adjustments?</string>
+    <string name="editor_reset_body">Return every tool to its starting point. Your recording stays open.</string>
+    <string name="editor_reset_keep">Keep editing</string>
+
+    <!-- Audio information sheet -->
+    <string name="editor_info_duration">Duration</string>
+    <string name="editor_info_sample_rate">Sample rate</string>
+    <string name="editor_info_hz">%1$d Hz</string>
+    <string name="editor_info_channels">Channels</string>
+    <string name="editor_info_peak">Sample peak</string>
+    <string name="editor_info_dbfs">%1$s dBFS</string>
+    <string name="editor_channels_stereo">Stereo</string>
+    <string name="editor_channels_mono">Mono</string>
+
+    <!-- Older keys, no longer used by the Editor screen. Kept in case other screens still read them. -->
     <string name="editor_audio_info">Audio Info</string>
     <string name="editor_info_format">Format</string>
-    <string name="editor_info_duration">Duration</string>
     <string name="editor_info_size">Size</string>
 </resources>

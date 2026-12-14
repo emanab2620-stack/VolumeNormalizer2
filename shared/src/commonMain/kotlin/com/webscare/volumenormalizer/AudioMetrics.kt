@@ -11,7 +11,9 @@ data class AudioMetrics(
     val samplePeakDbfs: Double?,
     val truePeakDbtp: Double?,
     val sampleRateHz: Int,
-    val channels: Int
+    val channels: Int,
+    /** Loudness range in LU (EBU Tech 3342). Null for silence or files shorter than about 3 s. */
+    val loudnessRangeLu: Double? = null
 )
 
 /** The state of the measurement of one file. */

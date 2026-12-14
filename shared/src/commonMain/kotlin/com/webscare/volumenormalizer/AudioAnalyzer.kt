@@ -33,7 +33,8 @@ private class AnalysisSink : PcmSink {
             samplePeakDbfs = amplitudeToDb(peaks.samplePeak),
             truePeakDbtp = amplitudeToDb(peaks.truePeak),
             sampleRateHz = sampleRate,
-            channels = channels
+            channels = channels,
+            loudnessRangeLu = loudness.loudnessRangeLu()
         )
     }
 }

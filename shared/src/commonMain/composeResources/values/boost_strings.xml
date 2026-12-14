@@ -1,27 +1,41 @@
 <resources>
-    <string name="boost_title">Boost Audio</string>
-    <string name="boost_level_title">Boost Level</string>
-    <string name="boost_caption_protected">Safely increase loudness without clipping</string>
-    <string name="boost_caption_unprotected">Increases loudness. Clipping is possible.</string>
-    <string name="boost_value">+%1$d dB</string>
-    <string name="boost_value_zero">0 dB</string>
-    <string name="boost_slider_description">Boost plus %1$d decibels</string>
-    <string name="boost_slider_description_zero">Boost zero decibels</string>
-    <string name="boost_tick_max">+12 dB</string>
+    <string name="boost_title">Boost</string>
+    <string name="boost_apply">Apply</string>
+    <string name="boost_applying">Applying</string>
+    <string name="boost_cancel">Cancel</string>
+    <string name="boost_export">Export</string>
 
+    <!-- Gain -->
+    <string name="boost_gain_label">Gain</string>
+    <string name="boost_unit">dB</string>
+    <string name="boost_tick_min">0</string>
+    <string name="boost_tick_q1">+3</string>
+    <string name="boost_tick_mid">+6</string>
+    <string name="boost_tick_q3">+9</string>
+    <string name="boost_tick_max">+12</string>
+    <string name="boost_slider_description">Gain in decibels</string>
+    <string name="boost_decrease">Decrease gain by 0.5 decibels</string>
+    <string name="boost_increase">Increase gain by 0.5 decibels</string>
+
+    <!-- Quick amount -->
     <string name="boost_subtle">Subtle</string>
     <string name="boost_medium">Medium</string>
     <string name="boost_strong">Strong</string>
     <string name="boost_max">Max</string>
 
-    <string name="boost_warning_protected">A strong boost can make background noise easier to hear.</string>
-    <string name="boost_warning_unprotected">A strong boost without Peak Protection can cause clipping and distortion, and make background noise easier to hear.</string>
-
+    <!-- Prevent clipping row and notes under it -->
+    <string name="boost_peak_title">Prevent clipping</string>
+    <string name="boost_hiss_note">Past +6 dB, room hiss gets louder too.</string>
     <string name="boost_analyzing">Analyzing the file…</string>
     <string name="boost_analysis_failed">The file could not be analyzed.</string>
     <string name="boost_headroom_limited">This file has loud peaks. Peak Protection will gently limit them, so the dynamics may change a little.</string>
     <string name="boost_no_headroom">This file is already at its maximum level.</string>
     <string name="boost_clipping_warning">With this boost the loud parts will be clipped and sound distorted.</string>
 
-    <string name="boost_apply">Apply Boost</string>
+    <!-- Older keys, no longer used by the Boost screen. Kept in case other screens still read them. -->
+    <string name="boost_level_title">Boost Level</string>
+    <string name="boost_caption_protected">Safely increase loudness without clipping</string>
+    <string name="boost_caption_unprotected">Increases loudness. Clipping is possible.</string>
+    <string name="boost_value">+%1$d dB</string>
+    <string name="boost_value_zero">0 dB</string>
 </resources>

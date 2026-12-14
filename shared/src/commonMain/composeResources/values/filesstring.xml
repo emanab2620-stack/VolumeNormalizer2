@@ -1,0 +1,39 @@
+<resources>
+    <!-- My Files screen -->
+    <string name="files_title">My files</string>
+    <string name="files_subtitle">A home for your audio. This session.</string>
+    <string name="files_search_hint">Find a recording</string>
+
+    <string name="files_tab_all">All files</string>
+    <string name="files_tab_edited">Edited</string>
+    <string name="files_tab_imported">Imported</string>
+
+    <string name="files_count_one">THIS SESSION · 1 RECORDING</string>
+    <string name="files_count_many">THIS SESSION · %1$d RECORDINGS</string>
+
+    <string name="files_kind_edited">Edited</string>
+    <string name="files_kind_imported">Imported</string>
+
+    <!-- Empty state -->
+    <string name="files_empty_title">A fresh start.</string>
+    <string name="files_empty_caption">Import your first recording or try the demo. Your audio will appear here.</string>
+    <string name="files_empty_import">Import audio</string>
+    <string name="files_empty_demo">Try the demo track</string>
+
+    <!-- Search with no result -->
+    <string name="files_nomatch_title">No matching recordings.</string>
+    <string name="files_nomatch_caption">Try a different name or clear your search.</string>
+    <string name="files_clear_search">Clear search</string>
+
+    <!-- Options sheet -->
+    <string name="files_menu_title">Audio options</string>
+    <string name="files_menu_open">Open in editor</string>
+    <string name="files_menu_rename">Rename</string>
+    <string name="files_menu_download">Download WAV</string>
+    <string name="files_menu_remove">Remove from this session</string>
+
+    <!-- Rename dialog -->
+    <string name="files_rename_title">Rename</string>
+    <string name="files_rename_save">Save</string>
+    <string name="files_rename_cancel">Cancel</string>
+</resources>

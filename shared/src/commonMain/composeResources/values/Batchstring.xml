@@ -1,0 +1,54 @@
+
+<resources>
+    <string name="batch_title">Batch processing</string>
+    <string name="batch_heading">A little teamwork.</string>
+    <string name="batch_heading_done">All in good balance.</string>
+    <string name="batch_description">Set one loudness target. We’ll find the right level for each recording.</string>
+    <string name="batch_description_done">%1$d of %2$d files processed.</string>
+
+    <plurals name="batch_recordings_count">
+        <item quantity="one">%1$d recording</item>
+        <item quantity="other">%1$d recordings</item>
+    </plurals>
+    <string name="batch_total">%1$s total</string>
+
+    <string name="batch_status_start">Processing your files…</string>
+    <string name="batch_status_file">Processing file %1$d of %2$d · %3$s</string>
+
+    <string name="batch_meta">%1$s · %2$s</string>
+    <string name="batch_state_queued">Queued</string>
+    <string name="batch_state_processing">Processing…</string>
+    <string name="batch_state_done">Done</string>
+    <string name="batch_state_failed">Could not process</string>
+    <string name="batch_remove_file">Remove %1$s</string>
+    <string name="batch_add_files">Add audio files</string>
+    <string name="batch_add_files_hint">Select multiple audio files to process together.</string>
+    <string name="batch_empty">No audio files added yet.</string>
+
+    <string name="batch_settings_title">Settings for every file</string>
+    <string name="batch_settings_summary">%1$d LUFS · Peak protection enabled</string>
+    <string name="batch_preset_gentle">Gentle</string>
+    <string name="batch_preset_balanced">Balanced</string>
+    <string name="batch_preset_louder">Louder</string>
+    <string name="batch_preset_lufs">%1$d LUFS</string>
+    <string name="batch_peak_title">Protect peaks</string>
+    <string name="batch_peak_caption">Reduce clipping on every recording.</string>
+    <string name="batch_output_label">Output format</string>
+    <string name="batch_output_value">WAV · 16-bit</string>
+    <string name="batch_settings_note">Each file is processed independently on this device.</string>
+
+    <string name="batch_cancel">Cancel batch</string>
+    <string name="batch_new">Start a new batch</string>
+    <string name="batch_process_none">Process files</string>
+    <string name="batch_start">Start batch processing</string>
+
+    <plurals name="batch_process">
+        <item quantity="one">Process %1$d file</item>
+        <item quantity="other">Process %1$d files</item>
+    </plurals>
+
+    <plurals name="batch_files_count">
+        <item quantity="one">%1$d file selected</item>
+        <item quantity="other">%1$d files selected</item>
+    </plurals>
+</resources>

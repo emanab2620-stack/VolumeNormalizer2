@@ -1,384 +1,635 @@
-
-
 package com.webscare.volumenormalizer.ui.settings
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.webscare.volumenormalizer.LocalAdsController
+import com.webscare.volumenormalizer.platform.rememberFolderPicker
 import com.webscare.volumenormalizer.theme.AppColors
-import com.webscare.volumenormalizer.ui.components.AppCard
-import com.webscare.volumenormalizer.ui.components.ToolTopBar
-import io.github.hlcaptain.symbols.Symbols
-import io.github.hlcaptain.symbols.material.Material
-import io.github.hlcaptain.symbols.material.Rounded
-import io.github.hlcaptain.symbols.material.rounded.vectors.Brightness4
-import io.github.hlcaptain.symbols.material.rounded.vectors.ChevronRight
-import io.github.hlcaptain.symbols.material.rounded.vectors.Delete
-import io.github.hlcaptain.symbols.material.rounded.vectors.Description
-import io.github.hlcaptain.symbols.material.rounded.vectors.Folder
-import io.github.hlcaptain.symbols.material.rounded.vectors.Info
-import io.github.hlcaptain.symbols.material.rounded.vectors.MusicNote
-import io.github.hlcaptain.symbols.material.rounded.vectors.Security
-import io.github.hlcaptain.symbols.material.rounded.vectors.Tune
+import com.webscare.volumenormalizer.ui.components.ControlAppBar
+import com.webscare.volumenormalizer.ui.components.ControlChoice
+import com.webscare.volumenormalizer.ui.components.ControlDialog
+import com.webscare.volumenormalizer.ui.components.ControlGroup
+import com.webscare.volumenormalizer.ui.components.ControlRow
+import com.webscare.volumenormalizer.ui.components.ControlSheet
+import com.webscare.volumenormalizer.ui.components.controlLabelStyle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+import kotlin.math.max
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+enum class AppearanceOption {
+    Light, Dark, System;
 
-private val ScreenBackground = Color(0xFF080F11)
-private val CardBackground = Color(0xFF151E20)
-private val PrimaryText = Color(0xFFF4F5F5)
-private val SecondaryText = Color(0xFF929C9E)
-private val DividerColor = Color(0xFF263033)
+    fun currentTimeMillis() {
+        TODO("Not yet implemented")
+    }
+}
+
+private const val DEFAULT_FOLDER_LABEL = "Music / Volume Normalizer"
+
+private const val PRESSED_SCALE = 0.97f
+
+private val CARD_CORNER = 20.dp
+private const val RIPPLE_ALPHA = 0.12f
+private const val RIPPLE_EXPAND_MS = 400
+private const val RIPPLE_FADE_MS = 250
+
+private enum class SettingsSheet {
+    Quality, SaveTo, Theme
+}
+
+private fun appearanceLabel(option: AppearanceOption): String = when (option) {
+    AppearanceOption.System -> "System"
+    AppearanceOption.Light -> "Light"
+    AppearanceOption.Dark -> "Dark"
+}
 
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTakeTour: () -> Unit = {},
+    onPrivacyClick: () -> Unit = {},
+    onTermsClick: () -> Unit = {},
+    onClearData: () -> Unit = {},
+    versionName: String = "1.0.0"
 ) {
     SettingsScreen(
         onBack = onBack,
-        modifier = modifier
+        modifier = modifier,
+        onTakeTour = onTakeTour,
+        onPrivacyClick = onPrivacyClick,
+        onTermsClick = onTermsClick,
+        onClearData = onClearData,
+        versionName = versionName
     )
 }
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTakeTour: () -> Unit = {},
+    onPrivacyClick: () -> Unit = {},
+    onTermsClick: () -> Unit = {},
+    onClearData: () -> Unit = {},
+    versionName: String = "1.0.0"
 ) {
-    val scrollState = rememberScrollState()
-    var showOnboarding by remember { mutableStateOf(true) }
-    var isDarkTheme by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<SettingsSheet?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
 
-    Column(
+    // Ads: privacy options row tab dikhegi jab library kahe ke zaroori hai
+    val ads = LocalAdsController.current
+    val privacyOptionsRequired = remember { ads.isPrivacyOptionsRequired() }
+
+    val folderPicker = rememberFolderPicker { picked ->
+        if (picked != null) SettingsPrefs.saveFolder = picked
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ScreenBackground)
-            .verticalScroll(scrollState)
+            .background(AppColors.Background)
     ) {
-
-        // CENTERED HEADER WITH BACK BUTTON
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .padding(top = 18.dp, bottom = 18.dp),
-            contentAlignment = Alignment.Center
-        ) {
-
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .size(40.dp)
-            ) {
-                Text(
-                    text = "‹",
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.Light,
-                    color = PrimaryText
-                )
-            }
+        Column(modifier = Modifier.fillMaxSize()) {
+            ControlAppBar(title = "Settings", onBack = onBack)
 
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 0.dp,
+                        bottom = 24.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(
-                    text = "Settings",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText,
-                            modifier = Modifier.offset(y = 10.dp)
-                )
+                SettingsSection(title = "Output") {
+                    SettingsCard {
+                        SettingsRow(
+                            title = "Quality",
+                            value = "${SettingsPrefs.exportBitrateKbps} kbps",
+                            onClick = { sheet = SettingsSheet.Quality },
+                            showDivider = true
+                        )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                        SettingsRow(
+                            title = "Save to",
+                            value = SettingsPrefs.saveFolder?.label
+                                ?: DEFAULT_FOLDER_LABEL,
+                            onClick = { sheet = SettingsSheet.SaveTo },
+                            showDivider = true
+                        )
 
-                Text(
-                    text = "Personalize and manage your app.",
-                    fontSize = 10.sp,
-                    color = SecondaryText,
-                    textAlign = TextAlign.Center
-                )
+                        SettingsRow(
+                            title = "Theme",
+                            value = appearanceLabel(SettingsPrefs.appearance),
+                            onClick = { sheet = SettingsSheet.Theme }
+                        )
+                    }
+                }
+
+                SettingsSection(title = "Data") {
+                    SettingsCard(rippleColor = AppColors.Danger) {
+                        PressableRow(onClick = { confirmClear = true }) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Clear history and cache",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppColors.Danger
+                                )
+
+                                Text(
+                                    text = "Removes import history and temporary files. " +
+                                            "Audio you saved is kept.",
+                                    style = controlLabelStyle(),
+                                    color = AppColors.Muted
+                                )
+                            }
+                        }
+                    }
+                }
+
+                SettingsSection(title = "About") {
+                    SettingsCard {
+                        SettingsRow(
+                            title = "Show intro again",
+                            onClick = onTakeTour,
+                            showDivider = true
+                        )
+
+                        if (privacyOptionsRequired) {
+                            SettingsRow(
+                                title = "Privacy options",
+                                onClick = { ads.showPrivacyOptions() },
+                                showDivider = true
+                            )
+                        }
+
+                        SettingsRow(
+                            title = "Privacy policy",
+                            onClick = onPrivacyClick,
+                            showDivider = true
+                        )
+
+                        SettingsRow(
+                            title = "Terms of use",
+                            onClick = onTermsClick
+                        )
+                    }
+
+                    Text(
+                        text = "Version $versionName",
+                        style = controlLabelStyle(),
+                        color = AppColors.Muted,
+                        modifier = Modifier.padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 4.dp
+                        )
+                    )
+                }
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-
-            // AUDIO SETTINGS
-
-            SettingsSectionTitle("AUDIO SETTINGS")
-
-            SettingsCard {
-
-                SettingsItem(
-                    icon = Symbols.Material.Rounded.MusicNote,
-                    title = "Default Output Format",
-                    subtitle = "MP3",
-                    iconTint = Color(0xFF8BEA35),
-                    onClick = {}
-                )
-
-                SettingsDivider()
-
-                SettingsItem(
-                    icon = Symbols.Material.Rounded.Tune,
-                    title = "Output Quality",
-                    subtitle = "High (320 kbps)",
-                    iconTint = Color(0xFF24A9FF),
-                    onClick = {}
-                )
-
-                SettingsDivider()
-
-                SettingsItem(
-                    icon = Symbols.Material.Rounded.Folder,
-                    title = "Save Location",
-                    subtitle = "Internal Storage / VolumeNormalizer",
-                    iconTint = Color(0xFFFFA51F),
-                    onClick = {}
-                )
-            }
-
-            // APP PREFERENCES
-
-            SettingsSectionTitle("APP PREFERENCES")
-
-            SettingsCard {
-
-                SettingsItem(
-                    icon = Symbols.Material.Rounded.Brightness4,
-                    title = "Theme",
-                    subtitle = "Dark",
-                    iconTint = Color(0xFF9B65FF),
-                    onClick = {}
-                )
-
-                SettingsDivider()
-
-                SettingsSwitchItem(
-                    icon = Symbols.Material.Rounded.Info,
-                    title = "Show Onboarding Again",
-                    checked = showOnboarding,
-                    onCheckedChange = {
-                        showOnboarding = it
+        when (sheet) {
+            SettingsSheet.Quality -> ControlSheet(
+                title = "Quality",
+                onDismiss = { sheet = null }
+            ) {
+                ControlChoice(
+                    label = "128 kbps",
+                    selected = SettingsPrefs.exportBitrateKbps == 128,
+                    onClick = {
+                        SettingsPrefs.exportBitrateKbps = 128
                     }
                 )
 
-                SettingsDivider()
+                ControlChoice(
+                    label = "192 kbps",
+                    selected = SettingsPrefs.exportBitrateKbps == 192,
+                    onClick = {
+                        SettingsPrefs.exportBitrateKbps = 192
+                    }
+                )
 
-                SettingsItem(
-                    icon = Symbols.Material.Rounded.Delete,
-                    title = "Clear App Data",
-                    subtitle = "Free up space",
-                    iconTint = Color(0xFFFF4081),
-                    onClick = {}
+                ControlChoice(
+                    label = "256 kbps",
+                    selected = SettingsPrefs.exportBitrateKbps == 256,
+                    onClick = {
+                        SettingsPrefs.exportBitrateKbps = 256
+                    }
+                )
+
+                ControlChoice(
+                    label = "320 kbps",
+                    selected = SettingsPrefs.exportBitrateKbps == 320,
+                    onClick = {
+                        SettingsPrefs.exportBitrateKbps = 320
+                    }
                 )
             }
 
-            // ABOUT
+            SettingsSheet.SaveTo -> ControlSheet(
+                title = "Save to",
+                onDismiss = { sheet = null }
+            ) {
+                val folder = SettingsPrefs.saveFolder
 
-            SettingsSectionTitle("ABOUT")
-
-            SettingsCard {
-
-                SettingsItem(
-                    icon = Symbols.Material.Rounded.Security,
-                    title = "Privacy Policy",
-                    subtitle = "Read our privacy policy",
-                    iconTint = Color(0xFF75E638),
-                    onClick = {}
+                ControlChoice(
+                    label = DEFAULT_FOLDER_LABEL,
+                    selected = folder == null,
+                    onClick = {
+                        SettingsPrefs.saveFolder = null
+                    }
                 )
 
-                SettingsDivider()
+                if (folder != null) {
+                    ControlChoice(
+                        label = folder.label,
+                        selected = true,
+                        onClick = { }
+                    )
+                }
 
-                SettingsItem(
-                    icon = Symbols.Material.Rounded.Description,
-                    title = "Terms of Use",
-                    subtitle = "Read our terms of use",
-                    iconTint = Color(0xFFFFC52E),
-                    onClick = {}
-                )
-
-                SettingsDivider()
-
-                SettingsItem(
-                    icon = Symbols.Material.Rounded.Info,
-                    title = "App Version",
-                    subtitle = "10.0",
-                    iconTint = Color(0xFF20A9FF),
-                    onClick = {}
+                ControlChoice(
+                    label = "Choose folder…",
+                    selected = false,
+                    onClick = {
+                        sheet = null
+                        // Folder picker se wapas aane par return_app_open nahi dikhna chahiye
+                        ads.suppressNextReturnAppOpen()
+                        folderPicker.launch()
+                    }
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            SettingsSheet.Theme -> ControlSheet(
+                title = "Theme",
+                onDismiss = { sheet = null }
+            ) {
+                listOf(
+                    AppearanceOption.System,
+                    AppearanceOption.Light,
+                    AppearanceOption.Dark
+                ).forEach { option ->
+                    ControlChoice(
+                        label = appearanceLabel(option),
+                        selected = SettingsPrefs.appearance == option,
+                        onClick = {
+                            SettingsPrefs.appearance = option
+                        }
+                    )
+                }
+            }
+
+            null -> Unit
+        }
+
+        if (confirmClear) {
+            ControlDialog(
+                title = "Clear history and cache?",
+                text = "This removes your import history and temporary audio. " +
+                        "Files you saved stay where they are.",
+                confirmLabel = "Clear",
+                dismissLabel = "Cancel",
+                danger = true,
+                onConfirm = {
+                    confirmClear = false
+                    onClearData()
+                },
+                onDismiss = {
+                    confirmClear = false
+                }
+            )
         }
     }
 }
 
 @Composable
-private fun SettingsSectionTitle(
-    title: String
+private fun SettingsSection(
+    title: String,
+    content: @Composable () -> Unit
 ) {
-    Text(
-        text = title,
-        fontSize = 9.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 1.sp,
-        color = SecondaryText,
-        modifier = Modifier.padding(
-            start = 5.dp,
-            bottom = 8.dp
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = title,
+            style = controlLabelStyle(),
+            color = AppColors.Muted
         )
+        content()
+    }
+}
+
+@Stable
+private class PressRipple {
+    val progress = Animatable(0f)
+    val fade = Animatable(0f)
+    var center by mutableStateOf(Offset.Zero)
+    var top by mutableStateOf(0f)
+    var bottom by mutableStateOf(0f)
+    var origin: Offset = Offset.Zero
+}
+
+private val LocalCardRipple = compositionLocalOf<PressRipple?> { null }
+
+private fun DrawScope.drawCardRipple(ripple: PressRipple, color: Color) {
+    val fade = ripple.fade.value
+    if (fade <= 0f) return
+
+    val center = ripple.center
+    val rowTop = ripple.top.coerceIn(0f, size.height)
+    val rowBottom = ripple.bottom.coerceIn(rowTop, size.height)
+
+    val reach = hypot(
+        max(center.x, size.width - center.x),
+        max(center.y - rowTop, rowBottom - center.y)
     )
+
+    val corner = CARD_CORNER.toPx()
+    val shape = Path().apply {
+        addRoundRect(
+            RoundRect(0f, 0f, size.width, size.height, CornerRadius(corner, corner))
+        )
+    }
+
+    clipPath(shape) {
+        clipRect(left = 0f, top = rowTop, right = size.width, bottom = rowBottom) {
+            drawCircle(
+                color = color.copy(alpha = RIPPLE_ALPHA * fade),
+                radius = reach * ripple.progress.value,
+                center = center
+            )
+        }
+    }
 }
 
 @Composable
 private fun SettingsCard(
-    content: @Composable ColumnScope.() -> Unit
+    modifier: Modifier = Modifier,
+    rippleColor: Color = AppColors.Text,
+    content: @Composable () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = CardBackground,
-                shape = RoundedCornerShape(15.dp)
-            )
-            .padding(
-                horizontal = 12.dp,
-                vertical = 5.dp
-            ),
-        content = content
-    )
-}
+    val ripple = remember { PressRipple() }
 
-@Composable
-private fun SettingsDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = 36.dp),
-        thickness = 0.5.dp,
-        color = DividerColor
-    )
-}
-
-@Composable
-fun SettingsItem(
-    icon: ImageVector,
-    title: String,
-    subtitle: String? = null,
-    iconTint: Color = SecondaryText,
-    onClick: (() -> Unit)? = null
-) {
-    Row(
-        modifier = Modifier
+    Box(
+        modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable {
-                        onClick()
-                    }
-                } else {
-                    Modifier
-                }
-            )
-            .defaultMinSize(minHeight = 43.dp)
-            .padding(vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .onGloballyPositioned {
+                ripple.origin = it.positionInRoot()
+            }
+            .drawWithContent {
+                drawContent()
+                drawCardRipple(ripple, rippleColor)
+            }
     ) {
-
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(21.dp)
-        )
-
-        Spacer(modifier = Modifier.width(13.dp))
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center
-        ) {
-
-            Text(
-                text = title,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = PrimaryText
-            )
-
-            if (subtitle != null) {
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Text(
-                    text = subtitle,
-                    fontSize = 9.sp,
-                    color = SecondaryText
-                )
+        CompositionLocalProvider(LocalCardRipple provides ripple) {
+            ControlGroup {
+                content()
             }
         }
-
-        Icon(
-            imageVector = Symbols.Material.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = Color(0xFFADB7B9),
-            modifier = Modifier.size(17.dp)
-        )
     }
 }
 
 @Composable
-fun SettingsSwitchItem(
-    icon: ImageVector,
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+private fun PressableRow(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showDivider: Boolean = false,
+    content: @Composable RowScope.() -> Unit
 ) {
-    Row(
-        modifier = Modifier
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val cardRipple = LocalCardRipple.current
+    var rowOrigin by remember { mutableStateOf(Offset.Zero) }
+    var rowHeight by remember { mutableStateOf(0f) }
+
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) PRESSED_SCALE else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "rowPressScale"
+    )
+
+    LaunchedEffect(source, cardRipple) {
+        val ripple = cardRipple ?: return@LaunchedEffect
+
+        coroutineScope {
+            var expand: Job? = null
+            var fadeOut: Job? = null
+
+            source.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> {
+                        expand?.cancel()
+                        fadeOut?.cancel()
+
+                        ripple.center =
+                            interaction.pressPosition + rowOrigin - ripple.origin
+                        ripple.top = rowOrigin.y - ripple.origin.y
+                        ripple.bottom = ripple.top + rowHeight
+                        ripple.progress.snapTo(0f)
+                        ripple.fade.snapTo(1f)
+
+                        expand = launch {
+                            ripple.progress.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(
+                                    durationMillis = RIPPLE_EXPAND_MS,
+                                    easing = FastOutSlowInEasing
+                                )
+                            )
+                        }
+                    }
+
+                    is PressInteraction.Release,
+                    is PressInteraction.Cancel -> {
+                        val running = expand
+
+                        fadeOut = launch {
+                            running?.join()
+                            ripple.fade.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(
+                                    durationMillis = RIPPLE_FADE_MS
+                                )
+                            )
+                        }
+                    }
+
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .onGloballyPositioned {
+                rowOrigin = it.positionInRoot()
+                rowHeight = it.size.height.toFloat()
+            }
+            .clickable(
+                interactionSource = source,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
     ) {
+        ControlRow(showDivider = false) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                content()
+            }
+        }
 
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = SecondaryText,
-            modifier = Modifier.size(21.dp)
-        )
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(AppColors.Muted.copy(alpha = 0.2f))
+            )
+        }
+    }
+}
 
-        Spacer(modifier = Modifier.width(13.dp))
-
+@Composable
+private fun SettingsRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    showDivider: Boolean = false
+) {
+    PressableRow(
+        onClick = onClick,
+        modifier = modifier,
+        showDivider = showDivider
+    ) {
         Text(
             text = title,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = PrimaryText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppColors.Text,
             modifier = Modifier.weight(1f)
         )
 
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color(0xFF8BEA35),
-                checkedTrackColor = Color(0xFF8BEA35).copy(alpha = 0.3f)
+        if (value != null) {
+            Text(
+                text = value,
+                style = controlLabelStyle(),
+                color = AppColors.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 180.dp)
+            )
+        }
+
+        RowChevron()
+    }
+}
+
+@Composable
+private fun RowChevron() {
+    val ink: Color = AppColors.Muted
+
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val s = size.width / 24f
+
+        val path = Path().apply {
+            moveTo(9.00005f * s, 6f * s)
+            cubicTo(
+                9.00005f * s, 6f * s,
+                15f * s, 10.4189f * s,
+                15f * s, 12f * s
+            )
+            cubicTo(
+                15f * s, 13.5812f * s,
+                9f * s, 18f * s,
+                9f * s, 18f * s
+            )
+        }
+
+        drawPath(
+            path = path,
+            color = ink,
+            style = Stroke(
+                width = 1.75f * s,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
             )
         )
     }

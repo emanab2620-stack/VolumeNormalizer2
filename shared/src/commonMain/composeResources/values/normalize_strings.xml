@@ -1,8 +1,9 @@
 <resources>
     <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
     <string name="action_more_options">More options</string>
 
-    <string name="normalize_title">Normalize Volume</string>
+    <string name="normalize_title">Normalize</string>
     <string name="normalize_target_loudness">Target Loudness</string>
     <string name="normalize_slider_description">Target loudness</string>
     <string name="normalize_caption_voice">Recommended for podcasts and voice</string>
@@ -25,5 +26,36 @@
     <string name="peak_protection_title">Peak Protection</string>
     <string name="peak_protection_description">Prevent clipping and distortion</string>
     <string name="preview_before_after">Preview Before / After</string>
-    <string name="normalize_cta">Normalize Audio</string>
+    <string name="normalize_cta">Apply normalization</string>
+
+    <!-- Redesigned Normalize screen -->
+    <string name="normalize_eyebrow">TARGET LOUDNESS</string>
+    <string name="normalize_lufs_unit">LUFS</string>
+    <string name="normalize_caption_default">Find a comfortable overall level.</string>
+    <string name="normalize_range_min">−30 · Quieter</string>
+    <string name="normalize_range_max">−6 · Louder</string>
+    <string name="normalize_reset">Reset</string>
+
+    <string name="normalize_toggle_title">Normalize audio</string>
+    <string name="normalize_toggle_caption">Match this recording to your target.</string>
+    <string name="normalize_peak_title">Protect peaks</string>
+    <string name="normalize_peak_caption">Keep loud moments from clipping.</string>
+
+    <string name="normalize_preview_title">Listen to this adjustment</string>
+    <string name="normalize_preview_caption">Preview your current settings</string>
+
+    <string name="normalize_note_analyzing">Analyzing this recording…</string>
+    <string name="normalize_note_current">This recording currently measures %1$s LUFS.</string>
+    <string name="normalize_note_unmeasured">We couldn’t measure this recording’s loudness.</string>
+
+    <!-- Info sheets -->
+    <string name="normalize_audio_info_title">About this recording</string>
+    <string name="normalize_loudness_info_title">A note on loudness</string>
+    <string name="normalize_loudness_info_intro">Normalize adjusts the overall level. Even volume smooths the difference between quiet and loud passages.</string>
+    <string name="normalize_loudness_lufs_label">LUFS targets</string>
+    <string name="normalize_loudness_lufs_text">describe how loud the whole recording sounds on average. A lower number is quieter, a higher number is louder.</string>
+    <string name="normalize_loudness_peak_label">Peak protection</string>
+    <string name="normalize_loudness_peak_text">limits the loudest moments so they don’t clip when the level is raised.</string>
+    <string name="normalize_sheet_got_it">Got it</string>
+    <string name="normalize_sheet_done">Done</string>
 </resources>

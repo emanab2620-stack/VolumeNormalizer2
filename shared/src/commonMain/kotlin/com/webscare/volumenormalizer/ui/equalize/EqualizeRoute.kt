@@ -1,99 +1,188 @@
+
 package com.webscare.volumenormalizer.ui.equalize
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.webscare.volumenormalizer.theme.AppColors
-import com.webscare.volumenormalizer.ui.components.AppCard
-import com.webscare.volumenormalizer.ui.components.FileInfoRow
-import com.webscare.volumenormalizer.ui.components.PrimaryButton
-import com.webscare.volumenormalizer.ui.components.ToolTopBar
-import io.github.hlcaptain.symbols.Symbols
-import io.github.hlcaptain.symbols.material.Material
-import io.github.hlcaptain.symbols.material.Rounded
-import io.github.hlcaptain.symbols.material.rounded.vectors.Equalizer
-import io.github.hlcaptain.symbols.material.rounded.vectors.Mic
-import io.github.hlcaptain.symbols.material.rounded.vectors.MusicNote
-import io.github.hlcaptain.symbols.material.rounded.vectors.Tune
-import io.github.hlcaptain.symbols.material.rounded.vectors.WaterDrop
-import org.jetbrains.compose.resources.stringResource
+import com.webscare.volumenormalizer.ui.components.ControlApplyFooter
+import com.webscare.volumenormalizer.ui.components.AppChips
+import com.webscare.volumenormalizer.ui.components.controlBusy
+import com.webscare.volumenormalizer.ui.components.ControlEaseOut
+import com.webscare.volumenormalizer.ui.components.ControlHeader
+import com.webscare.volumenormalizer.ui.components.controlLabelStyle
+import com.webscare.volumenormalizer.ui.components.screenTint
+import kotlin.math.abs
 import kotlin.math.roundToInt
-import volumenormalizer.shared.generated.resources.Res
-import volumenormalizer.shared.generated.resources.equalize_apply
-import volumenormalizer.shared.generated.resources.equalize_bands_title
-import volumenormalizer.shared.generated.resources.equalize_preset_bass_boost
-import volumenormalizer.shared.generated.resources.equalize_preset_custom
-import volumenormalizer.shared.generated.resources.equalize_preset_flat
-import volumenormalizer.shared.generated.resources.equalize_preset_treble
-import volumenormalizer.shared.generated.resources.equalize_preset_vocal
-import volumenormalizer.shared.generated.resources.equalize_presets_title
-import volumenormalizer.shared.generated.resources.equalize_title
+import kotlinx.coroutines.delay
 
-private val EqualizeColor = Color(0xFFA45AFF)
-private val BAND_FREQUENCIES = listOf(60, 230, 910, 4000, 14000)
-private const val MIN_GAIN = -12.0
-private const val MAX_GAIN = 12.0
+private const val MIN_GAIN_DB = -12
+private const val MAX_GAIN_DB = 12
+private const val BAND_COUNT = 5
+private const val MINUS = "\u2212"
 
-enum class EqualizePreset { Flat, BassBoost, Vocal, Treble, Custom }
+// Graph geometry from the prototype: 200dp of track, +12 at the top, -12 at the bottom.
+private val GraphTrackHeight = 200.dp
+private val GraphOverhang = 12.dp
+private val GraphLabelGutter = 28.dp
+private val TrackWidth = 4.dp
+private val KnobSize = 24.dp
+
+private val BandLabels = listOf("60 Hz", "230 Hz", "910 Hz", "4 kHz", "14 kHz")
+
+/** Presets with their band gains in dB (60 Hz, 230 Hz, 910 Hz, 4 kHz, 14 kHz). Custom has none. */
+enum class EqualizePreset(val gainsDb: List<Double>?) {
+    Flat(listOf(0.0, 0.0, 0.0, 0.0, 0.0)),
+    BassBoost(listOf(6.0, 4.0, 1.0, 0.0, 0.0)),
+    Vocal(listOf(-2.0, 1.0, 4.0, 3.0, 0.0)),
+    Treble(listOf(0.0, 0.0, 1.0, 4.0, 6.0)),
+
+    /** Not in the prototype's chip row; kept so older code that refers to it still compiles. */
+    Warm(listOf(3.0, 2.0, 0.0, -1.0, -2.0)),
+    Custom(null)
+}
 
 data class EqualizeSettings(
-    val gains: List<Double> = List(5) { 0.0 },
+    val gains: List<Double> = List(BAND_COUNT) { 0.0 },
     val preset: EqualizePreset = EqualizePreset.Flat
 )
+
+/** Order shown in the prototype: Flat, Bass boost, Vocal, Treble, Custom. */
+private val PRESET_ORDER = listOf(
+    EqualizePreset.Flat,
+    EqualizePreset.BassBoost,
+    EqualizePreset.Vocal,
+    EqualizePreset.Treble,
+    EqualizePreset.Custom
+)
+
+private fun presetLabel(preset: EqualizePreset): String = when (preset) {
+    EqualizePreset.Flat -> "Flat"
+    EqualizePreset.BassBoost -> "Bass boost"
+    EqualizePreset.Vocal -> "Vocal"
+    EqualizePreset.Treble -> "Treble"
+    EqualizePreset.Warm -> "Warm"
+    EqualizePreset.Custom -> "Custom"
+}
+
+private fun gainText(gainDb: Int): String = when {
+    gainDb > 0 -> "+$gainDb"
+    gainDb < 0 -> "$MINUS${abs(gainDb)}"
+    else -> "0"
+}
+
+private fun spokenGain(gainDb: Int): String = when {
+    gainDb > 0 -> "plus $gainDb decibels"
+    gainDb < 0 -> "minus ${abs(gainDb)} decibels"
+    else -> "0 decibels"
+}
 
 @Composable
 fun EqualizeRoute(
     fileName: String,
-    fileDetails: String,
     settings: EqualizeSettings,
     onSettingsChange: (EqualizeSettings) -> Unit,
     onBack: () -> Unit,
     onApply: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The prototype shows only the file name; kept so the existing call in App.kt still compiles. */
+    fileDetails: String = "",
+    isApplying: Boolean = false,
+    applyProgress: Float? = null,
+    onCancelApply: () -> Unit = {},
+    /** The "Applied" block (Original / Equalized comparison). When set, the footer becomes Export. */
+    result: (@Composable () -> Unit)? = null,
+    onExportClick: () -> Unit = {}
 ) {
     EqualizeScreen(
         fileName = fileName,
-        fileDetails = fileDetails,
         settings = settings,
-        onSettingsChange = onSettingsChange,
         onBack = onBack,
+        onPresetSelected = { preset ->
+            onSettingsChange(
+                settings.copy(
+                    gains = preset.gainsDb ?: settings.gains,
+                    preset = preset
+                )
+            )
+        },
+        onGainChanged = { index, gainDb ->
+            val gains = settings.gains.toMutableList()
+            gains[index] = gainDb.toDouble()
+            onSettingsChange(
+                settings.copy(
+                    gains = gains,
+                    preset = EqualizePreset.Custom
+                )
+            )
+        },
         onApplyClick = onApply,
+        isApplying = isApplying,
+        applyProgress = applyProgress,
+        onCancelApply = onCancelApply,
+        result = result,
+        onExportClick = onExportClick,
         modifier = modifier
     )
 }
@@ -101,149 +190,370 @@ fun EqualizeRoute(
 @Composable
 fun EqualizeScreen(
     fileName: String,
-    fileDetails: String,
     settings: EqualizeSettings,
-    onSettingsChange: (EqualizeSettings) -> Unit,
     onBack: () -> Unit,
+    onPresetSelected: (EqualizePreset) -> Unit,
+    onGainChanged: (Int, Int) -> Unit,
     onApplyClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isApplying: Boolean = false,
+    applyProgress: Float? = null,
+    onCancelApply: () -> Unit = {},
+    result: (@Composable () -> Unit)? = null,
+    onExportClick: () -> Unit = {}
 ) {
-    Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
-        ToolTopBar(title = stringResource(Res.string.equalize_title), onBack = onBack)
+    var headerVisible by remember { mutableStateOf(false) }
+    var chipsVisible by remember { mutableStateOf(false) }
+    var graphVisible by remember { mutableStateOf(false) }
+    var resultVisible by remember { mutableStateOf(false) }
+    var footerVisible by remember { mutableStateOf(false) }
 
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+    LaunchedEffect(Unit) {
+        headerVisible = true
+        delay(80)
+        chipsVisible = true
+        delay(90)
+        graphVisible = true
+        delay(90)
+        resultVisible = true
+        delay(90)
+        footerVisible = true
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.Background)
+            .screenTint()
+    ) {
+        AnimatedVisibility(
+            visible = headerVisible,
+            enter = fadeIn(tween(420)) + slideInVertically(
+                initialOffsetY = { height -> height / 3 },
+                animationSpec = tween(520)
+            )
         ) {
-            FileInfoRow(fileName = fileName, details = fileDetails, onMoreClick = { })
-
-            PresetSelector(
-                selectedPreset = settings.preset,
-                onPresetSelected = { preset ->
-                    val newGains = when (preset) {
-                        EqualizePreset.Flat -> List(5) { 0.0 }
-                        EqualizePreset.BassBoost -> listOf(8.0, 4.0, 0.0, 0.0, 0.0)
-                        EqualizePreset.Vocal -> listOf(-2.0, -1.0, 4.0, 3.0, 0.0)
-                        EqualizePreset.Treble -> listOf(0.0, 0.0, 0.0, 4.0, 8.0)
-                        EqualizePreset.Custom -> settings.gains
-                    }
-                    onSettingsChange(settings.copy(gains = newGains, preset = preset))
-                }
-            )
-
-            EqGraph(gains = settings.gains)
-
-            BandSliders(
-                gains = settings.gains,
-                onGainChanged = { index, value ->
-                    val newGains = settings.gains.toMutableList()
-                    newGains[index] = value
-                    onSettingsChange(settings.copy(gains = newGains, preset = EqualizePreset.Custom))
-                }
-            )
-            Spacer(Modifier.height(8.dp))
+            ControlHeader(title = "Equalize", subtitle = fileName, onBack = onBack)
         }
 
-        PrimaryButton(
-            text = stringResource(Res.string.equalize_apply),
-            onClick = onApplyClick,
-            modifier = Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
-            leadingContent = {
-                Icon(imageVector = Symbols.Material.Rounded.Equalizer, contentDescription = null, tint = EqualizeColor)
-                Spacer(Modifier.width(8.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .controlBusy(isApplying)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp)
+        ) {
+            AnimatedVisibility(
+                visible = chipsVisible,
+                enter = fadeIn(tween(420)) + slideInVertically(
+                    initialOffsetY = { height -> height / 3 },
+                    animationSpec = tween(520)
+                )
+            ) {
+                AppChips(
+                    options = PRESET_ORDER.map { presetLabel(it) },
+                    selectedIndex = PRESET_ORDER.indexOf(settings.preset),
+                    onSelect = { index ->
+                        onPresetSelected(PRESET_ORDER[index])
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    fill = false,
+                    chipHorizontalPadding = 16
+                )
             }
+
+            AnimatedVisibility(
+                visible = graphVisible,
+                enter = fadeIn(tween(420)) + slideInVertically(
+                    initialOffsetY = { height -> height / 3 },
+                    animationSpec = tween(520)
+                )
+            ) {
+                EqualizerGraph(
+                    gains = settings.gains,
+                    onGainChanged = onGainChanged
+                )
+            }
+
+            if (result != null) {
+                AnimatedVisibility(
+                    visible = resultVisible,
+                    enter = fadeIn(tween(420)) + slideInVertically(
+                        initialOffsetY = { height -> height / 3 },
+                        animationSpec = tween(520)
+                    )
+                ) {
+                    result()
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = footerVisible,
+            enter = fadeIn(tween(420)) + slideInVertically(
+                initialOffsetY = { height -> height / 3 },
+                animationSpec = tween(520)
+            )
+        ) {
+            ControlApplyFooter(
+                isApplying = isApplying,
+                progress = applyProgress,
+                hasResult = result != null,
+                applyEnabled = settings.gains.any { it != 0.0 },
+                onApply = onApplyClick,
+                onCancel = onCancelApply,
+                onExport = onExportClick
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Graph: dashed zero line, response curve, five vertical band sliders, values and frequencies
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun EqualizerGraph(
+    gains: List<Double>,
+    onGainChanged: (Int, Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(GraphTrackHeight + GraphOverhang * 2)
+        ) {
+            GraphBackdrop(gains = gains)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(end = GraphLabelGutter)
+            ) {
+                gains.forEachIndexed { index, gain ->
+                    EqBand(
+                        gainDb = gain.roundToInt(),
+                        label = BandLabels[index],
+                        onGainChange = { onGainChanged(index, it) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Text(
+                text = "+12",
+                style = MaterialTheme.typography.bodySmall,
+                color = AppColors.Muted,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(y = GraphOverhang - 8.dp)
+            )
+
+            Text(
+                text = "$MINUS" + "12",
+                style = MaterialTheme.typography.bodySmall,
+                color = AppColors.Muted,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(y = GraphOverhang + GraphTrackHeight - 8.dp)
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = GraphLabelGutter)
+        ) {
+            gains.forEachIndexed { index, gain ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = gainText(gain.roundToInt()),
+                        style = controlLabelStyle(),
+                        color = AppColors.Accent,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Text(
+                        text = BandLabels[index],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.Muted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The dashed 0 dB line and the smooth curve through the five band points. */
+@Composable
+private fun GraphBackdrop(gains: List<Double>) {
+    val line = AppColors.Line
+    val accent = AppColors.Accent
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val gutter = GraphLabelGutter.toPx()
+        val plotWidth = size.width - gutter
+        val columnWidth = plotWidth / BAND_COUNT
+        val overhang = GraphOverhang.toPx()
+        val trackHeight = GraphTrackHeight.toPx()
+
+        fun yOf(gainDb: Double): Float =
+            overhang + ((MAX_GAIN_DB - gainDb) / (MAX_GAIN_DB - MIN_GAIN_DB)).toFloat() * trackHeight
+
+        val zeroY = overhang + trackHeight / 2f
+
+        drawLine(
+            color = line,
+            start = Offset(0f, zeroY),
+            end = Offset(plotWidth, zeroY),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(
+                floatArrayOf(4.dp.toPx(), 4.dp.toPx())
+            )
+        )
+
+        // Band points, with the curve running on flat to both edges like the prototype.
+        val points = buildList {
+            add(Offset(0f, yOf(gains.first())))
+            gains.forEachIndexed { index, gain ->
+                add(Offset((index + 0.5f) * columnWidth, yOf(gain)))
+            }
+            add(Offset(plotWidth, yOf(gains.last())))
+        }
+
+        val curve = Path().apply {
+            moveTo(points[0].x, points[0].y)
+
+            for (i in 0 until points.size - 1) {
+                val p0 = points[maxOf(i - 1, 0)]
+                val p1 = points[i]
+                val p2 = points[i + 1]
+                val p3 = points[minOf(i + 2, points.size - 1)]
+
+                val c1 = p1 + (p2 - p0) / 6f
+                val c2 = p2 - (p3 - p1) / 6f
+
+                cubicTo(c1.x, c1.y, c2.x, c2.y, p2.x, p2.y)
+            }
+        }
+
+        drawPath(
+            path = curve,
+            color = accent,
+            style = Stroke(
+                width = 2.5.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
         )
     }
 }
 
+/**
+ * One band: 4dp track with an Accent fill from the 0 dB line to the knob, and a 24dp Text-coloured
+ * knob that grows while held. Tap or drag anywhere in the column; values snap to whole dB.
+ */
 @Composable
-private fun PresetSelector(selectedPreset: EqualizePreset, onPresetSelected: (EqualizePreset) -> Unit) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Text(text = stringResource(Res.string.equalize_presets_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = AppColors.TextPrimary)
-        Spacer(Modifier.height(12.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EqualizePreset.entries.forEach { preset ->
-                PresetChip(
-                    label = presetLabel(preset),
-                    icon = when (preset) {
-                        EqualizePreset.Flat -> Symbols.Material.Rounded.Tune
-                        EqualizePreset.BassBoost -> Symbols.Material.Rounded.MusicNote
-                        EqualizePreset.Vocal -> Symbols.Material.Rounded.Mic
-                        EqualizePreset.Treble -> Symbols.Material.Rounded.WaterDrop
-                        EqualizePreset.Custom -> Symbols.Material.Rounded.Equalizer
-                    },
-                    isSelected = preset == selectedPreset,
-                    onClick = { onPresetSelected(preset) },
-                    modifier = Modifier.weight(1f)
+private fun EqBand(
+    gainDb: Int,
+    label: String,
+    onGainChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val latestOnChange by rememberUpdatedState(onGainChange)
+    var pressed by remember { mutableStateOf(false) }
+
+    val knobScale by animateFloatAsState(
+        targetValue = if (pressed) 1.25f else 1f,
+        animationSpec = tween(100, easing = ControlEaseOut),
+        label = "eqKnobScale"
+    )
+
+    val zeroY = GraphOverhang + GraphTrackHeight / 2
+    val centerY = GraphOverhang + GraphTrackHeight * ((MAX_GAIN_DB - gainDb) / 24f)
+    val fillTop = minOf(zeroY, centerY)
+    val fillHeight = maxOf(zeroY, centerY) - fillTop
+
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .pointerInput(Unit) {
+                val top = GraphOverhang.toPx()
+                val track = GraphTrackHeight.toPx()
+
+                fun gainAt(y: Float): Int {
+                    val f = ((y - top) / track).coerceIn(0f, 1f)
+                    return (MAX_GAIN_DB - f * (MAX_GAIN_DB - MIN_GAIN_DB)).roundToInt()
+                }
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    latestOnChange(gainAt(down.position.y))
+
+                    try {
+                        verticalDrag(down.id) { change ->
+                            latestOnChange(gainAt(change.position.y))
+                            change.consume()
+                        }
+                    } finally {
+                        pressed = false
+                    }
+                }
+            }
+            .semantics {
+                contentDescription = label
+                stateDescription = spokenGain(gainDb)
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = gainDb.toFloat(),
+                    range = MIN_GAIN_DB.toFloat()..MAX_GAIN_DB.toFloat()
                 )
-            }
-        }
-    }
-}
 
-@Composable
-private fun presetLabel(preset: EqualizePreset): String = when (preset) {
-    EqualizePreset.Flat -> stringResource(Res.string.equalize_preset_flat)
-    EqualizePreset.BassBoost -> stringResource(Res.string.equalize_preset_bass_boost)
-    EqualizePreset.Vocal -> stringResource(Res.string.equalize_preset_vocal)
-    EqualizePreset.Treble -> stringResource(Res.string.equalize_preset_treble)
-    EqualizePreset.Custom -> stringResource(Res.string.equalize_preset_custom)
-}
-
-@Composable
-private fun PresetChip(label: String, icon: ImageVector, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = modifier.height(64.dp).clip(shape).background(if (isSelected) EqualizeColor.copy(alpha = 0.15f) else AppColors.Surface).border(1.dp, if (isSelected) EqualizeColor else AppColors.Divider, shape).selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick).padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                setProgress { target ->
+                    latestOnChange(
+                        target.roundToInt().coerceIn(MIN_GAIN_DB, MAX_GAIN_DB)
+                    )
+                    true
+                }
+            },
+        contentAlignment = Alignment.TopCenter
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = if (isSelected) EqualizeColor else AppColors.TextSecondary, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(text = label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = if (isSelected) EqualizeColor else AppColors.TextPrimary, maxLines = 1, textAlign = TextAlign.Center)
-    }
-}
+        Box(
+            modifier = Modifier
+                .offset(y = GraphOverhang)
+                .width(TrackWidth)
+                .height(GraphTrackHeight)
+                .clip(CircleShape)
+                .background(AppColors.Track)
+        )
 
-@Composable
-private fun EqGraph(gains: List<Double>) {
-    val gainsFloat = gains.map { it.toFloat() }
-    Box(modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)).background(AppColors.Surface).border(1.dp, AppColors.Divider, RoundedCornerShape(16.dp))) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            val width = size.width; val height = size.height; val centerY = height / 2f; val maxAmplitude = (height / 2f) - 16.dp.toPx()
-            drawLine(color = AppColors.Divider, start = Offset(0f, centerY), end = Offset(width, centerY), strokeWidth = 1.dp.toPx())
-            val path = Path()
-            val points = gainsFloat.mapIndexed { index, gain ->
-                val x = (index.toFloat() / (gainsFloat.size - 1)) * width
-                val normalizedGain = (gain / 12f).coerceIn(-1f, 1f)
-                Offset(x, centerY - (normalizedGain * maxAmplitude))
-            }
-            if (points.isNotEmpty()) {
-                path.moveTo(points.first().x, points.first().y)
-                for (i in 1 until points.size) {
-                    val prev = points[i - 1]; val curr = points[i]; val controlX = (prev.x + curr.x) / 2f
-                    path.cubicTo(controlX, prev.y, controlX, curr.y, curr.x, curr.y)
-                }
-                drawPath(path = path, color = EqualizeColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-                points.forEach { point -> drawCircle(color = EqualizeColor, radius = 4.dp.toPx(), center = point) }
-            }
-        }
-    }
-}
+        Box(
+            modifier = Modifier
+                .offset(y = fillTop)
+                .width(TrackWidth)
+                .height(fillHeight)
+                .background(AppColors.Accent)
+        )
 
-@Composable
-private fun BandSliders(gains: List<Double>, onGainChanged: (Int, Double) -> Unit) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Text(text = stringResource(Res.string.equalize_bands_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = AppColors.TextPrimary)
-        Spacer(Modifier.height(12.dp))
-        BAND_FREQUENCIES.forEachIndexed { index, freq ->
-            val gain = gains[index]
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = if (freq >= 1000) "${freq / 1000}k Hz" else "$freq Hz", style = MaterialTheme.typography.labelMedium, color = AppColors.TextPrimary)
-                    Text(text = "${gain.roundToInt()} dB", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = EqualizeColor)
+        Box(
+            modifier = Modifier
+                .offset(y = centerY - KnobSize / 2)
+                .size(KnobSize)
+                .graphicsLayer {
+                    scaleX = knobScale
+                    scaleY = knobScale
                 }
-                Slider(value = gain.toFloat(), onValueChange = { onGainChanged(index, it.toDouble()) }, valueRange = MIN_GAIN.toFloat()..MAX_GAIN.toFloat(), steps = 23, colors = SliderDefaults.colors(thumbColor = EqualizeColor, activeTrackColor = EqualizeColor, inactiveTrackColor = AppColors.Divider), modifier = Modifier.fillMaxWidth())
-            }
-            if (index < BAND_FREQUENCIES.size - 1) Spacer(Modifier.height(8.dp))
-        }
+                .background(AppColors.Text, CircleShape)
+        )
     }
 }

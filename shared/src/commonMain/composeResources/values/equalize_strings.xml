@@ -1,21 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Equalize Tool (Editor Screen) -->
+
     <string name="tool_equalize">Equalize</string>
     <string name="editor_tool_equalize_subtitle">Shape tone and clarity</string>
 
-    <!-- Equalize Screen Titles -->
-    <string name="equalize_title">Equalize</string>
-    <string name="equalize_apply">Apply EQ</string>
 
-    <!-- Equalize Sections -->
-    <string name="equalize_presets_title">Presets</string>
-    <string name="equalize_bands_title">Frequency Bands</string>
+    <string name="equalize_title">Equalizer</string>
+    <string name="equalize_reset">Reset equalizer</string>
+    <string name="equalize_apply">Apply equalizer</string>
+    <string name="equalize_description">A warmer bass. A clearer voice.\nMake a few small adjustments.</string>
+    <string name="equalize_shape_title">Shape your sound</string>
+    <string name="equalize_note">Each band adjusts from −12 to +12 dB. Small changes often sound best.</string>
 
-    <!-- Equalize Presets -->
     <string name="equalize_preset_flat">Flat</string>
-    <string name="equalize_preset_bass_boost">Bass Boost</string>
+    <string name="equalize_preset_bass_boost">Bass boost</string>
     <string name="equalize_preset_vocal">Vocal</string>
     <string name="equalize_preset_treble">Treble</string>
+    <string name="equalize_preset_warm">Warm</string>
     <string name="equalize_preset_custom">Custom</string>
+
+    <string name="equalize_band_60">60 Hz</string>
+    <string name="equalize_band_230">230 Hz</string>
+    <string name="equalize_band_910">910 Hz</string>
+    <string name="equalize_band_4k">4 kHz</string>
+    <string name="equalize_band_14k">14 kHz</string>
+    <string name="equalize_band_60_description">60 hertz bass gain in decibels</string>
+    <string name="equalize_band_230_description">230 hertz low mid gain in decibels</string>
+    <string name="equalize_band_910_description">910 hertz mid gain in decibels</string>
+    <string name="equalize_band_4k_description">4 kilohertz presence gain in decibels</string>
+    <string name="equalize_band_14k_description">14 kilohertz treble gain in decibels</string>
+
+    <string name="equalize_presets_title">Presets</string>
+    <string name="equalize_bands_title">Frequency Bands</string>
 </resources>

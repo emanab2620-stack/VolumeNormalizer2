@@ -1,11 +1,12 @@
 package com.webscare.volumenormalizer
 
 import com.webscare.volumenormalizer.ui.balance.BalanceProfile
+import com.webscare.volumenormalizer.ui.components.PcmQuantizer
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.log10
+import kotlin.math.max
 import kotlin.math.pow
-import kotlin.math.roundToInt
 
 data class BalanceSettings(
     val profile: BalanceProfile = BalanceProfile.Speech,
@@ -23,6 +24,13 @@ data class BalanceDspParams(
     val applyLimiter: Boolean
 )
 
+/**
+ * Intensity (0..1) now drives the DSP continuously:
+ *  - ratio scales from 1:1 (no compression) at 0 to twice the profile's ratio at 1.0,
+ *    and equals the profile's own ratio at 0.5 (the default);
+ *  - make-up gain follows intensity up to 9 dB (0.25 = 3 dB, 0.5 = 6 dB, 0.75 = 9 dB).
+ * Threshold, attack and release still come from the profile.
+ */
 fun BalanceSettings.toDspParams(): BalanceDspParams {
     val baseThreshold: Double
     val baseRatio: Double
@@ -34,7 +42,7 @@ fun BalanceSettings.toDspParams(): BalanceDspParams {
             baseThreshold = -20.0
             baseRatio = 4.0
             baseAttack = 3.0
-            baseRelease = 150.0 // Wapis original effective setting par
+            baseRelease = 150.0
         }
         BalanceProfile.Music -> {
             baseThreshold = -12.0
@@ -50,19 +58,19 @@ fun BalanceSettings.toDspParams(): BalanceDspParams {
         }
     }
 
-    val adjustedRatio = baseRatio - 1.0
-    val ratio = if (naturalDynamics) {
-        if (adjustedRatio > 1.5) adjustedRatio else 1.5
-    } else {
-        baseRatio
-    }
+    val amount = intensity.toDouble().coerceIn(0.0, 1.0)
 
-    // Wapis original effective makeup gain par (jo normal files par farq la raha tha)
-    val makeupGainDb = when {
-        intensity < 0.34f -> 3.0
-        intensity < 0.67f -> 6.0
-        else -> 9.0
-    }
+    // 1.0 (off) at intensity 0, baseRatio at 0.5, 2x the stretch at 1.0.
+    val scaledRatio = 1.0 + (baseRatio - 1.0) * (amount * 2.0)
+
+    // Natural dynamics keeps one ratio step less, never below 1.5, and never above scaledRatio.
+    val ratio = if (naturalDynamics) {
+        max(scaledRatio - 1.0, 1.5).coerceAtMost(scaledRatio)
+    } else {
+        scaledRatio
+    }.coerceAtLeast(1.0)
+
+    val makeupGainDb = (12.0 * amount).coerceIn(0.0, 9.0)
 
     return BalanceDspParams(
         thresholdDb = baseThreshold,
@@ -77,11 +85,18 @@ fun BalanceSettings.toDspParams(): BalanceDspParams {
 class BalanceProcessor(
     private val sampleRate: Int,
     private val channels: Int,
-    private val params: BalanceDspParams
+    private val params: BalanceDspParams,
+    bitDepth: Int = 16
 ) {
+    private var pcm = ShortArray(0)
+
+    /** 16-bit PCM buffer of the last [process] or [flush] call. */
+    val pcmBuffer: ShortArray
+        get() = pcm
+
     private val thresholdLinear = 10.0.pow(params.thresholdDb / 20.0)
-    private val attackCoef = 1.0 - exp(-1.0 / (params.attackMs * 0.001 * sampleRate))
-    private val releaseCoef = 1.0 - exp(-1.0 / (params.releaseMs * 0.001 * sampleRate))
+    private val attackCoeff = 1.0 - exp(-1.0 / (params.attackMs * 0.001 * sampleRate))
+    private val releaseCoeff = 1.0 - exp(-1.0 / (params.releaseMs * 0.001 * sampleRate))
     private val compressionFactor = 1.0 - (1.0 / params.ratio)
     private val makeupGain = 10.0.pow(params.makeupGainDb / 20.0).toFloat()
 
@@ -94,18 +109,22 @@ class BalanceProcessor(
 
     private val loudnessMeter = LoudnessMeter(sampleRate, channels)
     private val peakMeter = PeakMeter(channels)
+    private val quantizer = PcmQuantizer(bitDepth)
 
     private var compressed = FloatArray(0)
     private var boosted = FloatArray(0)
     private var limited = FloatArray(0)
-    private var pcm = ShortArray(0)
     private var meterInput = FloatArray(0)
 
-    var clippedSamples = 0L
-        private set
+    val clippedSamples: Long
+        get() = quantizer.clippedSamples
 
-    val pcmBuffer: ShortArray
-        get() = pcm
+    val bytesPerSample: Int
+        get() = quantizer.bytesPerSample
+
+    /** Little-endian PCM bytes of the last [process] / [flush] call. */
+    val pcmBytes: ByteArray
+        get() = quantizer.bytes
 
     fun process(samples: FloatArray, count: Int): Int {
         ensureCapacity(count)
@@ -116,9 +135,9 @@ class BalanceProcessor(
                 val sample = abs(samples[sampleIdx].toDouble())
 
                 if (sample > envelopes[ch]) {
-                    envelopes[ch] += (sample - envelopes[ch]) * attackCoef
+                    envelopes[ch] += (sample - envelopes[ch]) * attackCoeff
                 } else {
-                    envelopes[ch] += (sample - envelopes[ch]) * releaseCoef
+                    envelopes[ch] += (sample - envelopes[ch]) * releaseCoeff
                 }
 
                 var targetGainDb = 0.0
@@ -128,7 +147,7 @@ class BalanceProcessor(
                     targetGainDb = -overshootDb * compressionFactor
                 }
 
-                currentGainDb[ch] += (targetGainDb - currentGainDb[ch]) * releaseCoef
+                currentGainDb[ch] += (targetGainDb - currentGainDb[ch]) * releaseCoeff
 
                 val gainLinear = 10.0.pow(currentGainDb[ch] / 20.0)
                 compressed[sampleIdx] = (samples[sampleIdx] * gainLinear).toFloat()
@@ -160,22 +179,21 @@ class BalanceProcessor(
     private fun ensureCapacity(count: Int) {
         val flushCount = limiter?.flushValueCount ?: 0
         val needed = if (count > flushCount) count else flushCount
-        if (pcm.size < needed) {
+        if (limited.size < needed) {
             compressed = FloatArray(needed)
             boosted = FloatArray(needed)
             limited = FloatArray(needed)
-            pcm = ShortArray(needed)
             meterInput = FloatArray(needed)
+            pcm = ShortArray(needed)
+            quantizer.ensureCapacity(needed)
         }
     }
 
     private fun finishChunk(valid: Int): Int {
+        quantizer.convert(limited, valid, meterInput)
         for (i in 0 until valid) {
-            val rounded = (limited[i] * 32768f).roundToInt()
-            val clamped = rounded.coerceIn(-32768, 32767)
-            if (clamped != rounded) clippedSamples++
-            pcm[i] = clamped.toShort()
-            meterInput[i] = clamped / 32768f
+            val clamped = limited[i].coerceIn(-1.0f, 1.0f)
+            pcm[i] = (clamped * 32767.0f).toInt().toShort()
         }
         loudnessMeter.process(meterInput, valid)
         peakMeter.process(meterInput, valid)
@@ -192,6 +210,7 @@ class BalanceProcessor(
         samplePeakDbfs = amplitudeToDb(peakMeter.samplePeak),
         truePeakDbtp = amplitudeToDb(peakMeter.truePeak),
         sampleRateHz = sampleRate,
-        channels = channels
+        channels = channels,
+        loudnessRangeLu = loudnessMeter.loudnessRangeLu()
     )
 }

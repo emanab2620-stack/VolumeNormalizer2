@@ -1,14 +1,50 @@
 <resources>
-    <string name="home_title">Volume Normalizer</string>
-    <string name="home_tagline">Clearer audio. Better listening.</string>
-    <string name="home_select_audio">Select Audio</string>
-    <string name="home_import_hint">Import an audio file to get started</string>
-    <string name="home_supported_formats">SUPPORTS MP3, WAV, M4A, AAC, FLAC</string>
+    <!-- Main Headings (old Home, kept until nothing uses them) -->
+    <string name="home_eyebrow">EVERY NOTE. IN BALANCE.</string>
+    <string name="home_title">Good sound.\nLess effort.</string>
+    <string name="home_tagline">Find the right level. Bring out the detail.\nMake every recording a better listen.</string>
+
+    <!-- Main Glass Card (old Home) -->
+    <string name="home_card_title">Start with your sound.</string>
+    <string name="home_card_subtitle">One recording. A little fine-tuning.</string>
+
+    <string name="home_import_button">Import audio</string>
+    <string name="home_import_hint">Your audio stays on your device.</string>
+
+    <!-- Toolkit Section (old Home) -->
+    <string name="home_toolkit_title">Your sound, your way</string>
+    <string name="home_toolkit_subtitle">THE TOOLKIT</string>
+
+    <!-- Inspiration Section (old Home) -->
+    <string name="home_inspiration_title">A little inspiration</string>
+    <string name="home_inspiration_subtitle">TRY THE DEMO</string>
+    <string name="home_demo_file">Morning light.wav</string>
+    <string name="home_demo_meta">00:24 · Demo track · Try it out</string>
+
+    <!-- Batch banner (old Home) -->
+    <string name="home_batch_title">More files. One flow.</string>
+    <string name="home_batch_subtitle">Bring a whole batch into balance.</string>
+
+    <!-- Navigation (old bottom bar) -->
+    <string name="nav_home">Home</string>
+    <string name="nav_my_files">My files</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- NEW HOME (final prototype) -->
+    <string name="home_hero_line1">Every track,</string>
+    <string name="home_hero_line2">one volume.</string>
+    <string name="home_hero_body">Even out loudness in MP3, WAV, M4A, AAC or FLAC.</string>
+    <string name="home_select_audio">Select audio</string>
+    <string name="home_recent">Recent</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_recent_1_title">Podcast interview, episode 12.mp3</string>
+    <string name="home_recent_1_meta">MP3 · 3:42 · Today</string>
+    <string name="home_recent_2_title">Voice memo, Tuesday.m4a</string>
+    <string name="home_recent_2_meta">M4A · 5:10 · Yesterday</string>
+
+    <!-- Tool names (used as button descriptions on Home) -->
     <string name="tool_normalize">Normalize</string>
     <string name="tool_boost">Boost</string>
     <string name="tool_balance">Balance</string>
     <string name="tool_batch">Batch</string>
-    <string name="nav_home">Home</string>
-    <string name="nav_my_files">My Files</string>
-    <string name="nav_settings">Settings</string>
 </resources>

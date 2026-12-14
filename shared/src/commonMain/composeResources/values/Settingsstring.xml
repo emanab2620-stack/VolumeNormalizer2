@@ -1,0 +1,54 @@
+<resources>
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">A few things, just the way you like them.</string>
+
+    <!-- Groups -->
+    <string name="settings_group_audio">YOUR AUDIO</string>
+    <string name="settings_group_style">MAKE IT YOURS</string>
+    <string name="settings_group_info">GOOD TO KNOW</string>
+
+    <!-- Your audio -->
+    <string name="settings_quality">Export quality</string>
+    <string name="settings_quality_caption">Default for new exports</string>
+    <string name="settings_quality_value">WAV · %1$d-bit</string>
+    <string name="settings_peak">Peak protection</string>
+    <string name="settings_peak_caption">Enabled for new projects</string>
+    <string name="settings_save_location">Save location</string>
+    <string name="settings_save_location_default">Music · Volume Normalizer</string>
+
+    <!-- Export quality sheet -->
+    <string name="settings_quality_sheet_title">Default export quality</string>
+    <string name="settings_quality_sheet_text">Choose the PCM bit depth for new WAV exports.</string>
+    <string name="settings_quality_16">16-bit · Standard</string>
+    <string name="settings_quality_24">24-bit · High quality</string>
+    <string name="settings_quality_updated">Default quality updated.</string>
+    <string name="settings_sheet_close">Close</string>
+
+    <!-- Save location sheet -->
+    <string name="settings_save_sheet_title">Saved to your device</string>
+    <string name="settings_save_sheet_text_1">Exported audio is saved to the folder shown below. By default that is Music · Volume Normalizer.</string>
+    <string name="settings_save_sheet_text_2">Choose another folder if you would like your files somewhere else.</string>
+    <string name="settings_save_choose">Choose a folder</string>
+    <string name="settings_save_default">Use default location</string>
+    <string name="settings_save_updated">Save location updated.</string>
+    <string name="settings_save_reset">Using the default location.</string>
+    <string name="settings_sheet_got_it">Got it</string>
+
+    <!-- Make it yours -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_tour">Take the quick tour</string>
+
+    <!-- Good to know -->
+    <string name="settings_privacy">Privacy Policy</string>
+    <string name="settings_terms">Terms of Use</string>
+    <string name="settings_version">App version</string>
+    <string name="settings_version_value">10.0</string>
+    <string name="settings_clear">Clear app data</string>
+
+    <!-- Footer -->
+    <string name="settings_footer_tagline">Good sound. In balance.</string>
+</resources>

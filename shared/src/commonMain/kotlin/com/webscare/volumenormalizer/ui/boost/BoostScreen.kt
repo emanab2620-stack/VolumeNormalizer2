@@ -1,7 +1,16 @@
+
 package com.webscare.volumenormalizer.ui.boost
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,361 +18,341 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.webscare.volumenormalizer.AnalysisState
 import com.webscare.volumenormalizer.formatLufs
 import com.webscare.volumenormalizer.planBoost
 import com.webscare.volumenormalizer.theme.AppColors
-import com.webscare.volumenormalizer.ui.components.ActionRowCard
-import com.webscare.volumenormalizer.ui.components.AppCard
-import com.webscare.volumenormalizer.ui.components.FileInfoRow
-import com.webscare.volumenormalizer.ui.components.PrimaryButton
-import com.webscare.volumenormalizer.ui.components.ToggleCard
-import com.webscare.volumenormalizer.ui.components.ToolTopBar
-import io.github.hlcaptain.symbols.Symbols
-import io.github.hlcaptain.symbols.material.Material
-import io.github.hlcaptain.symbols.material.Rounded
-import io.github.hlcaptain.symbols.material.rounded.vectors.ChevronRight
-import io.github.hlcaptain.symbols.material.rounded.vectors.Info
-import io.github.hlcaptain.symbols.material.rounded.vectors.PlayArrow
-import io.github.hlcaptain.symbols.material.rounded.vectors.Shield
-import io.github.hlcaptain.symbols.material.rounded.vectors.SignalCellularAlt
+import com.webscare.volumenormalizer.theme.readoutUnit
+import com.webscare.volumenormalizer.ui.components.AppChips
+import com.webscare.volumenormalizer.ui.components.ControlBusyFooter
+import com.webscare.volumenormalizer.ui.components.ControlEaseOut
+import com.webscare.volumenormalizer.ui.components.ControlFooter
+import com.webscare.volumenormalizer.ui.components.ControlGroup
+import com.webscare.volumenormalizer.ui.components.ControlHeader
+import com.webscare.volumenormalizer.ui.components.ControlSlider
+import com.webscare.volumenormalizer.ui.components.ControlSwitchRow
+import com.webscare.volumenormalizer.ui.components.ControlTicks
+import com.webscare.volumenormalizer.ui.components.controlBusy
+import com.webscare.volumenormalizer.ui.components.controlLabelStyle
+import com.webscare.volumenormalizer.ui.components.formatSigned
+import com.webscare.volumenormalizer.ui.components.screenTint
 import org.jetbrains.compose.resources.stringResource
 import volumenormalizer.shared.generated.resources.Res
+import volumenormalizer.shared.generated.resources.action_back
 import volumenormalizer.shared.generated.resources.boost_analysis_failed
 import volumenormalizer.shared.generated.resources.boost_analyzing
 import volumenormalizer.shared.generated.resources.boost_apply
-import volumenormalizer.shared.generated.resources.boost_caption_protected
-import volumenormalizer.shared.generated.resources.boost_caption_unprotected
+import volumenormalizer.shared.generated.resources.boost_applying
+import volumenormalizer.shared.generated.resources.boost_cancel
 import volumenormalizer.shared.generated.resources.boost_clipping_warning
+import volumenormalizer.shared.generated.resources.boost_decrease
+import volumenormalizer.shared.generated.resources.boost_export
+import volumenormalizer.shared.generated.resources.boost_gain_label
 import volumenormalizer.shared.generated.resources.boost_headroom_limited
-import volumenormalizer.shared.generated.resources.boost_level_title
+import volumenormalizer.shared.generated.resources.boost_hiss_note
+import volumenormalizer.shared.generated.resources.boost_increase
 import volumenormalizer.shared.generated.resources.boost_max
 import volumenormalizer.shared.generated.resources.boost_medium
 import volumenormalizer.shared.generated.resources.boost_no_headroom
+import volumenormalizer.shared.generated.resources.boost_peak_title
 import volumenormalizer.shared.generated.resources.boost_slider_description
-import volumenormalizer.shared.generated.resources.boost_slider_description_zero
 import volumenormalizer.shared.generated.resources.boost_strong
 import volumenormalizer.shared.generated.resources.boost_subtle
 import volumenormalizer.shared.generated.resources.boost_tick_max
+import volumenormalizer.shared.generated.resources.boost_tick_mid
+import volumenormalizer.shared.generated.resources.boost_tick_min
+import volumenormalizer.shared.generated.resources.boost_tick_q1
+import volumenormalizer.shared.generated.resources.boost_tick_q3
 import volumenormalizer.shared.generated.resources.boost_title
-import volumenormalizer.shared.generated.resources.boost_value
-import volumenormalizer.shared.generated.resources.boost_value_zero
-import volumenormalizer.shared.generated.resources.boost_warning_protected
-import volumenormalizer.shared.generated.resources.boost_warning_unprotected
-import volumenormalizer.shared.generated.resources.peak_protection_description
-import volumenormalizer.shared.generated.resources.peak_protection_title
-import volumenormalizer.shared.generated.resources.preview_before_after
-import kotlin.math.roundToInt
+import volumenormalizer.shared.generated.resources.boost_unit
 
-private const val MIN_GAIN_DB = 0
-private const val MAX_GAIN_DB = 12
-private const val STRONG_WARNING_DB = 9
+private const val MIN_GAIN_DB = 0.0
+private const val MAX_GAIN_DB = 12.0
+private const val STEP_GAIN_DB = 0.5
 
-/** Shortcut levels. The dB values are an assumption until confirmed (they match the slider ticks). */
-enum class BoostLevel(val gainDb: Int, val filledBars: Int) {
-    Subtle(3, 1),
-    Medium(6, 2),
-    Strong(9, 3),
-    Max(12, 4)
+private val LevelChipHeight = 34.dp
+private val LevelChipTextSize = 13.sp
+private const val LevelChipSidePadding = 4
+
+enum class BoostLevel(val gainDb: Double) {
+    Subtle(3.0),
+    Medium(6.0),
+    Strong(9.0),
+    Max(12.0)
 }
 
-/** What the user chose on the Boost screen. Kept in App.kt so Cancel does not lose it. */
 data class BoostSettings(
-    val gainDb: Int = BoostLevel.Medium.gainDb,
+    val gainDb: Double = BoostLevel.Medium.gainDb,
     val peakProtection: Boolean = true
 )
 
 @Composable
 fun BoostScreen(
     fileName: String,
-    fileDetails: String,
-    gainDb: Int,
+    gainDb: Double,
     peakProtection: Boolean,
     analysis: AnalysisState,
     onBack: () -> Unit,
-    onGainChanged: (Int) -> Unit,
+    onGainChanged: (Double) -> Unit,
     onLevelSelected: (BoostLevel) -> Unit,
     onPeakProtectionChange: (Boolean) -> Unit,
-    onPreviewClick: () -> Unit,
     onApplyClick: () -> Unit,
+    isApplying: Boolean,
+    applyProgress: Float?,
+    onCancelApply: () -> Unit,
+    result: (@Composable () -> Unit)?,
+    onExportClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // The boost needs the measurement (for the peak room) and a gain above zero
     val canApply = analysis is AnalysisState.Done && gainDb > 0
+    val notes = boostNotes(gainDb, peakProtection, analysis)
 
-    Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
-        ToolTopBar(
-            title = stringResource(Res.string.boost_title),
-            onBack = onBack
-        )
+    val scroll = rememberScrollState()
+    val hasResult = result != null
+
+    var headerVisible by remember { mutableStateOf(false) }
+    var gainVisible by remember { mutableStateOf(false) }
+    var chipsVisible by remember { mutableStateOf(false) }
+    var optionsVisible by remember { mutableStateOf(false) }
+    var resultStageReady by remember { mutableStateOf(false) }
+    var footerVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        headerVisible = true
+        kotlinx.coroutines.delay(80)
+        gainVisible = true
+        kotlinx.coroutines.delay(90)
+        chipsVisible = true
+        kotlinx.coroutines.delay(90)
+        optionsVisible = true
+        kotlinx.coroutines.delay(90)
+        resultStageReady = true
+        kotlinx.coroutines.delay(90)
+        footerVisible = true
+    }
+
+    LaunchedEffect(hasResult) {
+        if (hasResult) {
+            withFrameNanos { }
+            scroll.animateScrollTo(scroll.maxValue)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.Background)
+            .screenTint()
+    ) {
+        AnimatedVisibility(
+            visible = headerVisible,
+            enter = fadeIn(tween(420)) + slideInVertically(
+                initialOffsetY = { height -> height / 3 },
+                animationSpec = tween(520)
+            )
+        ) {
+            ControlHeader(
+                title = stringResource(Res.string.boost_title),
+                subtitle = fileName,
+                onBack = onBack,
+                backDescription = stringResource(Res.string.action_back)
+            )
+        }
 
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .fillMaxWidth()
+                .controlBusy(isApplying)
+                .verticalScroll(scroll)
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp)
         ) {
-            FileInfoRow(
-                fileName = fileName,
-                details = fileDetails,
-                onMoreClick = { }
-            )
-
-            BoostLevelCard(
-                gainDb = gainDb,
-                peakProtection = peakProtection,
-                analysis = analysis,
-                onGainChanged = onGainChanged
-            )
-
-            BoostLevelRow(
-                gainDb = gainDb,
-                onLevelSelected = onLevelSelected
-            )
-
-            ToggleCard(
-                icon = Symbols.Material.Rounded.Shield,
-                iconTint = AppColors.Boost,
-                title = stringResource(Res.string.peak_protection_title),
-                description = stringResource(Res.string.peak_protection_description),
-                checked = peakProtection,
-                onCheckedChange = onPeakProtectionChange
-            )
-
-            ActionRowCard(
-                icon = Symbols.Material.Rounded.PlayArrow,
-                text = stringResource(Res.string.preview_before_after),
-                onClick = onPreviewClick
-            )
-
-            Spacer(Modifier.height(4.dp))
-        }
-
-        PrimaryButton(
-            text = stringResource(Res.string.boost_apply),
-            onClick = onApplyClick,
-            enabled = canApply,
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            leadingContent = {
-                Icon(
-                    imageVector = Symbols.Material.Rounded.SignalCellularAlt,
-                    contentDescription = null,
-                    tint = AppColors.Boost
+            AnimatedVisibility(
+                visible = gainVisible,
+                enter = fadeIn(tween(420)) + slideInVertically(
+                    initialOffsetY = { height -> height / 3 },
+                    animationSpec = tween(520)
                 )
-                Spacer(Modifier.width(8.dp))
-            },
-            trailingContent = {
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    imageVector = Symbols.Material.Rounded.ChevronRight,
-                    contentDescription = null
+            ) {
+                GainSection(
+                    gainDb = gainDb,
+                    onGainChanged = onGainChanged
                 )
             }
-        )
+
+            AnimatedVisibility(
+                visible = chipsVisible,
+                enter = fadeIn(tween(420)) + slideInVertically(
+                    initialOffsetY = { height -> height / 3 },
+                    animationSpec = tween(520)
+                )
+            ) {
+                AppChips(
+                    options = BoostLevel.entries.map { levelLabel(it) },
+                    selectedIndex = BoostLevel.entries.indexOfFirst {
+                        it.gainDb == gainDb
+                    },
+                    onSelect = { index ->
+                        onLevelSelected(BoostLevel.entries[index])
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    fill = true,
+                    chipHeight = LevelChipHeight,
+                    chipTextSize = LevelChipTextSize,
+                    chipHorizontalPadding = LevelChipSidePadding
+                )
+            }
+
+            AnimatedVisibility(
+                visible = optionsVisible,
+                enter = fadeIn(tween(420)) + slideInVertically(
+                    initialOffsetY = { height -> height / 3 },
+                    animationSpec = tween(520)
+                )
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ControlGroup {
+                        ControlSwitchRow(
+                            title = stringResource(Res.string.boost_peak_title),
+                            checked = peakProtection,
+                            onCheckedChange = onPeakProtectionChange
+                        )
+                    }
+
+                    notes.forEach { note ->
+                        Text(
+                            text = note,
+                            style = controlLabelStyle(),
+                            color = AppColors.Muted
+                        )
+                    }
+                }
+            }
+
+            if (result != null) {
+                AnimatedVisibility(
+                    visible = resultStageReady,
+                    enter = fadeIn(tween(420)) + slideInVertically(
+                        initialOffsetY = { height -> height / 3 },
+                        animationSpec = tween(520)
+                    )
+                ) {
+                    result()
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = footerVisible,
+            enter = fadeIn(tween(420)) + slideInVertically(
+                initialOffsetY = { height -> height / 3 },
+                animationSpec = tween(520)
+            )
+        ) {
+            if (isApplying) {
+                ControlBusyFooter(
+                    progress = applyProgress,
+                    onCancel = onCancelApply,
+                    label = stringResource(Res.string.boost_applying),
+                    cancelText = stringResource(Res.string.boost_cancel)
+                )
+            } else if (result != null) {
+                ControlFooter(
+                    text = stringResource(Res.string.boost_export),
+                    enabled = true,
+                    onClick = onExportClick
+                )
+            } else {
+                ControlFooter(
+                    text = stringResource(Res.string.boost_apply),
+                    enabled = canApply,
+                    onClick = onApplyClick
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun BoostLevelCard(
-    gainDb: Int,
+private fun boostNotes(
+    gainDb: Double,
     peakProtection: Boolean,
-    analysis: AnalysisState,
-    onGainChanged: (Int) -> Unit
-) {
-    val valueText = if (gainDb == 0) {
-        stringResource(Res.string.boost_value_zero)
-    } else {
-        stringResource(Res.string.boost_value, gainDb)
-    }
-    val sliderDescription = if (gainDb == 0) {
-        stringResource(Res.string.boost_slider_description_zero)
-    } else {
-        stringResource(Res.string.boost_slider_description, gainDb)
-    }
-    val caption = if (peakProtection) {
-        stringResource(Res.string.boost_caption_protected)
-    } else {
-        stringResource(Res.string.boost_caption_unprotected)
-    }
-
-    // What we know about this file decides which notes are shown
+    analysis: AnalysisState
+): List<String> {
     val metrics = (analysis as? AnalysisState.Done)?.metrics
+
     val plan = if (metrics != null && gainDb > 0) {
-        planBoost(gainDb.toDouble(), metrics, peakProtection)
+        planBoost(gainDb, metrics, peakProtection)
     } else {
         null
     }
 
-    val statusText: String? = when (analysis) {
-        is AnalysisState.Analyzing -> stringResource(Res.string.boost_analyzing)
-        is AnalysisState.Failed -> stringResource(Res.string.boost_analysis_failed)
+    val statusNote: String? = when (analysis) {
+        is AnalysisState.Analyzing ->
+            stringResource(Res.string.boost_analyzing)
+
+        is AnalysisState.Failed ->
+            stringResource(Res.string.boost_analysis_failed)
+
         is AnalysisState.Done -> null
     }
 
-    val limitText: String? = if (plan != null && plan.limitedByPeak) {
+    val limitNote: String? = if (plan != null && plan.limitedByPeak) {
         if (plan.appliedGainDb < 0.1) {
             stringResource(Res.string.boost_no_headroom)
         } else {
-            stringResource(Res.string.boost_headroom_limited, formatLufs(plan.appliedGainDb))
+            stringResource(
+                Res.string.boost_headroom_limited,
+                formatLufs(plan.appliedGainDb)
+            )
         }
     } else {
         null
     }
 
     val samplePeakDb = metrics?.samplePeakDbfs
-    val willClip = !peakProtection && samplePeakDb != null && samplePeakDb + gainDb > 0.0
+    val willClip = !peakProtection &&
+            samplePeakDb != null &&
+            samplePeakDb + gainDb > 0.0
 
-    val notes = listOfNotNull(
-        limitText,
-        if (willClip) stringResource(Res.string.boost_clipping_warning) else null,
-        if (gainDb >= STRONG_WARNING_DB) {
-            stringResource(
-                if (peakProtection) {
-                    Res.string.boost_warning_protected
-                } else {
-                    Res.string.boost_warning_unprotected
-                }
-            )
+    return listOfNotNull(
+        stringResource(Res.string.boost_hiss_note),
+        statusNote,
+        limitNote,
+        if (willClip) {
+            stringResource(Res.string.boost_clipping_warning)
         } else {
             null
         }
     )
-
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(Res.string.boost_level_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = AppColors.TextPrimary
-            )
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = Symbols.Material.Rounded.Info,
-                contentDescription = null,
-                tint = AppColors.TextSecondary,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Text(
-            text = valueText,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = AppColors.Boost,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Text(
-            text = caption,
-            style = MaterialTheme.typography.bodySmall,
-            color = AppColors.TextSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Slider(
-            value = gainDb.toFloat(),
-            onValueChange = { onGainChanged(it.roundToInt()) },
-            valueRange = MIN_GAIN_DB.toFloat()..MAX_GAIN_DB.toFloat(),
-            colors = SliderDefaults.colors(
-                thumbColor = AppColors.Boost,
-                activeTrackColor = AppColors.Boost,
-                inactiveTrackColor = AppColors.Divider
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { contentDescription = sliderDescription }
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            listOf("0", "+3", "+6", "+9", stringResource(Res.string.boost_tick_max)).forEach { tick ->
-                Text(
-                    text = tick,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppColors.TextSecondary
-                )
-            }
-        }
-
-        if (statusText != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (analysis is AnalysisState.Failed) AppColors.Balance else AppColors.TextSecondary
-            )
-        }
-
-        notes.forEach { note ->
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = note,
-                style = MaterialTheme.typography.bodySmall,
-                color = AppColors.Balance
-            )
-        }
-    }
-}
-
-@Composable
-private fun BoostLevelRow(
-    gainDb: Int,
-    onLevelSelected: (BoostLevel) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        BoostLevel.entries.forEach { level ->
-            LevelTile(
-                label = levelLabel(level),
-                filledBars = level.filledBars,
-                isSelected = level.gainDb == gainDb,
-                onClick = { onLevelSelected(level) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
 }
 
 @Composable
@@ -375,58 +364,140 @@ private fun levelLabel(level: BoostLevel): String = when (level) {
 }
 
 @Composable
-private fun LevelTile(
-    label: String,
-    filledBars: Int,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun GainSection(
+    gainDb: Double,
+    onGainChanged: (Double) -> Unit
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val iconColor = if (isSelected) AppColors.Boost else AppColors.TextSecondary
-    val textColor = if (isSelected) AppColors.Boost else AppColors.TextPrimary
-    Column(
-        modifier = modifier
-            .heightIn(min = 72.dp)
-            .clip(shape)
-            .background(if (isSelected) AppColors.Boost.copy(alpha = 0.12f) else AppColors.Surface)
-            .border(1.dp, if (isSelected) AppColors.Boost else AppColors.Divider, shape)
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        LevelBarsIcon(filledBars = filledBars, tint = iconColor)
-        Spacer(Modifier.height(6.dp))
+    fun nudge(delta: Double) {
+        onGainChanged(
+            (gainDb + delta).coerceIn(MIN_GAIN_DB, MAX_GAIN_DB)
+        )
+    }
+
+    val valueText = formatSigned(gainDb, true)
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
-            color = textColor,
-            maxLines = 1
+            text = stringResource(Res.string.boost_gain_label),
+            style = controlLabelStyle(),
+            color = AppColors.Muted
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row {
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.displayMedium,
+                    color = AppColors.Accent,
+                    modifier = Modifier.alignByBaseline()
+                )
+
+                Spacer(Modifier.width(6.dp))
+
+                Text(
+                    text = stringResource(Res.string.boost_unit),
+                    style = MaterialTheme.typography.readoutUnit,
+                    color = AppColors.Muted,
+                    modifier = Modifier.alignByBaseline()
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StepButton(
+                    description = stringResource(Res.string.boost_decrease),
+                    plus = false,
+                    onClick = { nudge(-STEP_GAIN_DB) }
+                )
+
+                StepButton(
+                    description = stringResource(Res.string.boost_increase),
+                    plus = true,
+                    onClick = { nudge(STEP_GAIN_DB) }
+                )
+            }
+        }
+
+        ControlSlider(
+            value = gainDb,
+            min = MIN_GAIN_DB,
+            max = MAX_GAIN_DB,
+            step = STEP_GAIN_DB,
+            onValueChange = onGainChanged,
+            description = stringResource(Res.string.boost_slider_description),
+            stateText = "$valueText ${stringResource(Res.string.boost_unit)}",
+            modifier = Modifier.padding(top = 8.dp)
+        )
+
+        ControlTicks(
+            labels = listOf(
+                stringResource(Res.string.boost_tick_min),
+                stringResource(Res.string.boost_tick_q1),
+                stringResource(Res.string.boost_tick_mid),
+                stringResource(Res.string.boost_tick_q3),
+                stringResource(Res.string.boost_tick_max)
+            )
         )
     }
 }
 
-/** 4 rising bars; the first [filledBars] are bright, the rest are dim. */
 @Composable
-private fun LevelBarsIcon(
-    filledBars: Int,
-    tint: Color,
-    modifier: Modifier = Modifier
+private fun StepButton(
+    description: String,
+    plus: Boolean,
+    onClick: () -> Unit
 ) {
-    Row(
-        modifier = modifier.size(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.Bottom
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+
+    val background by animateColorAsState(
+        targetValue = if (pressed) AppColors.Raised else AppColors.Surface,
+        animationSpec = tween(100, easing = ControlEaseOut),
+        label = "stepBackground"
+    )
+
+    val ink = AppColors.Text
+
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(background)
+            .semantics {
+                contentDescription = description
+            }
+            .clickable(
+                interactionSource = source,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        for (index in 1..4) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height((4 + 4 * index).dp)
-                    .clip(RoundedCornerShape(1.5.dp))
-                    .background(if (index <= filledBars) tint else tint.copy(alpha = 0.3f))
+        Canvas(modifier = Modifier.size(20.dp)) {
+            val s = size.width / 24f
+
+            val path = Path().apply {
+                if (plus) {
+                    moveTo(12f * s, 4f * s)
+                    lineTo(12f * s, 20f * s)
+                }
+
+                moveTo(20f * s, 12f * s)
+                lineTo(4f * s, 12f * s)
+            }
+
+            drawPath(
+                path = path,
+                color = ink,
+                style = Stroke(
+                    width = 1.75f * s,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
             )
         }
     }

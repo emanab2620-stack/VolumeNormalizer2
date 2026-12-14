@@ -1,5 +1,6 @@
 package com.webscare.volumenormalizer
 
+import com.webscare.volumenormalizer.ui.components.PcmQuantizer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
@@ -9,9 +10,12 @@ data class EqualizeDspParams(
     val gains: List<Double> // 5 bands: 60Hz, 230Hz, 910Hz, 4000Hz, 14000Hz
 )
 
+/** The screen offers -12..+12 dB per band, so the filter must accept the same range. */
+private const val MAX_BAND_GAIN_DB = 12.0
+
 /**
- * Professional Biquad Peaking EQ Filter
- * - Gain limited to ±10dB for stability
+ * Biquad peaking EQ filter
+ * - Gain limited to the screen's +-12 dB range (it used to be +-10, so +-12 on screen was cut)
  * - Q factor 1.4 (musical standard)
  * - NaN/Infinity safety checks
  */
@@ -33,25 +37,24 @@ class BiquadPeakingEQ(
     private var y2 = 0.0
 
     init {
-        // ✅ Gain ko ±10dB tak limit kiya (professional standard)
-        val safeGain = gainDb.coerceIn(-10.0, 10.0)
+        val safeGain = gainDb.coerceIn(-MAX_BAND_GAIN_DB, MAX_BAND_GAIN_DB)
         val a = 10.0.pow(safeGain / 40.0)
         val w0 = 2.0 * PI * freq / sampleRate
         val alpha = sin(w0) / (2.0 * q)
 
-        val b0_raw = 1.0 + alpha * a
-        val b1_raw = -2.0 * cos(w0)
-        val b2_raw = 1.0 - alpha * a
-        val a0_raw = 1.0 + alpha / a
-        val a1_raw = -2.0 * cos(w0)
-        val a2_raw = 1.0 - alpha / a
+        val b0Raw = 1.0 + alpha * a
+        val b1Raw = -2.0 * cos(w0)
+        val b2Raw = 1.0 - alpha * a
+        val a0Raw = 1.0 + alpha / a
+        val a1Raw = -2.0 * cos(w0)
+        val a2Raw = 1.0 - alpha / a
 
-        val invA0 = 1.0 / a0_raw
-        this.b0 = b0_raw * invA0
-        this.b1 = b1_raw * invA0
-        this.b2 = b2_raw * invA0
-        this.a1 = a1_raw * invA0
-        this.a2 = a2_raw * invA0
+        val invA0 = 1.0 / a0Raw
+        this.b0 = b0Raw * invA0
+        this.b1 = b1Raw * invA0
+        this.b2 = b2Raw * invA0
+        this.a1 = a1Raw * invA0
+        this.a2 = a2Raw * invA0
     }
 
     fun process(input: Double): Double {
@@ -61,7 +64,7 @@ class BiquadPeakingEQ(
         y2 = y1
         y1 = y
 
-        // ✅ NaN ya Infinity ko 0 kar do
+        // NaN or Infinity becomes silence
         return if (y.isNaN() || y.isInfinite()) 0.0 else y
     }
 
@@ -73,19 +76,22 @@ class BiquadPeakingEQ(
 class EqualizeProcessor(
     private val sampleRate: Int,
     private val channels: Int,
-    private val params: EqualizeDspParams
+    private val params: EqualizeDspParams,
+    bitDepth: Int = 16
 ) {
     private val frequencies = listOf(60.0, 230.0, 910.0, 4000.0, 14000.0)
     private val qFactor = 1.4 // Musical standard, stable for all frequencies
 
-    private val filters = List(channels) { ch ->
+    private val filters = List(channels) {
         List(5) { band ->
             BiquadPeakingEQ(sampleRate, frequencies[band], qFactor, params.gains[band])
         }
     }
 
     private var pcm = ShortArray(0)
+    private var shaped = FloatArray(0)
     private var meterInput = FloatArray(0)
+    private val quantizer = PcmQuantizer(bitDepth)
 
     private val loudnessMeter = LoudnessMeter(sampleRate, channels)
     private val peakMeter = PeakMeter(channels)
@@ -93,6 +99,13 @@ class EqualizeProcessor(
         private set
 
     val pcmBuffer: ShortArray get() = pcm
+
+    val bytesPerSample: Int
+        get() = quantizer.bytesPerSample
+
+    /** Little-endian PCM bytes (16 or 24 bit) of the last [process] call. Use this for 24-bit. */
+    val pcmBytes: ByteArray
+        get() = quantizer.bytes
 
     fun process(samples: FloatArray, count: Int): Int {
         ensureCapacity(count)
@@ -103,26 +116,27 @@ class EqualizeProcessor(
                 val sampleIdx = i + ch
                 var value = samples[sampleIdx].toDouble()
 
-                // 5 bands ko cascade kiya
+                // The five bands run one after another
                 for (band in 0 until 5) {
                     value = filters[ch][band].process(value)
                 }
 
-                // ✅ Final NaN/Infinity safety check
                 if (value.isNaN() || value.isInfinite()) {
                     value = 0.0
                 }
 
-                // ✅ Soft clipping (headroom ke liye 0.99)
+                // Hard stop just below full scale, and count how often it was needed
                 val clamped = value.coerceIn(-0.99, 0.99)
                 if (value > 0.99 || value < -0.99) clippedSamples++
 
                 pcm[validCount] = (clamped * 32767.0).toInt().toShort()
-                meterInput[validCount] = clamped.toFloat()
+                shaped[validCount] = clamped.toFloat()
                 validCount++
             }
         }
 
+        // The meters read exactly what is written, at the chosen bit depth.
+        quantizer.convert(shaped, validCount, meterInput)
         loudnessMeter.process(meterInput, validCount)
         peakMeter.process(meterInput, validCount)
 
@@ -132,7 +146,9 @@ class EqualizeProcessor(
     private fun ensureCapacity(count: Int) {
         if (pcm.size < count) {
             pcm = ShortArray(count)
+            shaped = FloatArray(count)
             meterInput = FloatArray(count)
+            quantizer.ensureCapacity(count)
         }
     }
 
@@ -141,6 +157,7 @@ class EqualizeProcessor(
         samplePeakDbfs = amplitudeToDb(peakMeter.samplePeak),
         truePeakDbtp = amplitudeToDb(peakMeter.truePeak),
         sampleRateHz = sampleRate,
-        channels = channels
+        channels = channels,
+        loudnessRangeLu = loudnessMeter.loudnessRangeLu()
     )
 }

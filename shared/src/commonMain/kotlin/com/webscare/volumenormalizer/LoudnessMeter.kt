@@ -9,9 +9,24 @@ private const val ABSOLUTE_GATE_LUFS = -70.0
 private const val RELATIVE_GATE_LU = -10.0
 private const val LUFS_OFFSET = -0.691
 
+// Loudness range (EBU Tech 3342): 3 s short-term windows, relative gate 20 LU, 10th to 95th percentile.
+private const val SHORT_TERM_SUB_BLOCKS = 30
+private const val RANGE_RELATIVE_GATE_LU = -20.0
+private const val RANGE_LOW_PERCENTILE = 0.10
+private const val RANGE_HIGH_PERCENTILE = 0.95
+
 private fun energyToLufs(energy: Double): Double = LUFS_OFFSET + 10.0 * log10(energy)
 
 private fun lufsToEnergy(lufs: Double): Double = 10.0.pow((lufs - LUFS_OFFSET) / 10.0)
+
+/** Value at [fraction] (0..1) of an ascending list, interpolating between neighbours. */
+private fun percentile(sorted: List<Double>, fraction: Double): Double {
+    val position = fraction * (sorted.size - 1)
+    val lower = position.toInt()
+    val upper = minOf(lower + 1, sorted.size - 1)
+    val weight = position - lower
+    return sorted[lower] * (1.0 - weight) + sorted[upper] * weight
+}
 
 /** One filter stage (transposed direct form II). */
 private class Biquad(coefficients: DoubleArray) {
@@ -72,8 +87,10 @@ private fun channelWeight(index: Int, channels: Int): Double = when {
 }
 
 /**
- * Measures integrated loudness (LUFS) as described in ITU-R BS.1770 / EBU R128.
- * Audio is fed in small pieces with [process]; read the result with [integratedLufs].
+ * Measures integrated loudness (LUFS) as described in ITU-R BS.1770 / EBU R128, and the
+ * loudness range (LU) as described in EBU Tech 3342.
+ * Audio is fed in small pieces with [process]; read the results with [integratedLufs] and
+ * [loudnessRangeLu].
  */
 class LoudnessMeter(sampleRate: Int, private val channels: Int) {
 
@@ -89,6 +106,11 @@ class LoudnessMeter(sampleRate: Int, private val channels: Int) {
     private var recentIndex = 0
     private var subBlocksSeen = 0
     private val blockEnergies = ArrayList<Double>()
+
+    // 30 pieces in a row make one 3 s short-term window, stepped every 100 ms (for the range).
+    private val shortTermRing = DoubleArray(SHORT_TERM_SUB_BLOCKS)
+    private var shortTermIndex = 0
+    private val shortTermEnergies = ArrayList<Double>()
 
     /** [interleaved] holds whole frames: left, right, left, right... [count] is the number of values. */
     fun process(interleaved: FloatArray, count: Int) {
@@ -121,6 +143,14 @@ class LoudnessMeter(sampleRate: Int, private val channels: Int) {
                 (recentEnergies[0] + recentEnergies[1] + recentEnergies[2] + recentEnergies[3]) / 4.0
             )
         }
+
+        shortTermRing[shortTermIndex] = energy
+        shortTermIndex = (shortTermIndex + 1) % SHORT_TERM_SUB_BLOCKS
+        if (subBlocksSeen >= SHORT_TERM_SUB_BLOCKS) {
+            var sum = 0.0
+            for (value in shortTermRing) sum += value
+            shortTermEnergies.add(sum / SHORT_TERM_SUB_BLOCKS)
+        }
     }
 
     /** The loudness of the whole file, or null when it is silent or shorter than 400 ms. */
@@ -152,5 +182,40 @@ class LoudnessMeter(sampleRate: Int, private val channels: Int) {
         if (gatedCount == 0) return null
 
         return energyToLufs(gatedSum / gatedCount)
+    }
+
+    /**
+     * The loudness range in LU (EBU Tech 3342): how far apart the quiet and the loud parts are.
+     * Null when the file is silent or shorter than about 3 seconds.
+     */
+    fun loudnessRangeLu(): Double? {
+        if (shortTermEnergies.isEmpty()) return null
+
+        // Gate 1: ignore windows quieter than -70 LUFS
+        val absoluteGate = lufsToEnergy(ABSOLUTE_GATE_LUFS)
+        var sum = 0.0
+        var count = 0
+        for (energy in shortTermEnergies) {
+            if (energy > absoluteGate) {
+                sum += energy
+                count++
+            }
+        }
+        if (count == 0) return null
+
+        // Gate 2: ignore windows more than 20 LU below the average of the rest
+        val relativeGate = lufsToEnergy(energyToLufs(sum / count) + RANGE_RELATIVE_GATE_LU)
+        val loudness = ArrayList<Double>()
+        for (energy in shortTermEnergies) {
+            if (energy > absoluteGate && energy > relativeGate) {
+                loudness.add(energyToLufs(energy))
+            }
+        }
+        if (loudness.size < 2) return null
+
+        loudness.sort()
+        val low = percentile(loudness, RANGE_LOW_PERCENTILE)
+        val high = percentile(loudness, RANGE_HIGH_PERCENTILE)
+        return (high - low).coerceAtLeast(0.0)
     }
 }

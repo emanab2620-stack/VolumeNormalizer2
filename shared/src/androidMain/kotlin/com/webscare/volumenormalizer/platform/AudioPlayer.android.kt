@@ -40,6 +40,11 @@ private class AndroidAudioPlayer(
     private var isPrepared = false
     private var focusRequest: AudioFocusRequest? = null
 
+    // Play was asked for while the file was still loading (prepareAsync is not finished yet).
+    // Before this fix that request was silently dropped, so the button showed "playing" but
+    // there was no sound. Now it is remembered and the audio starts as soon as it is ready.
+    private var playWhenReady = false
+
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val attributes = AudioAttributes.Builder()
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -64,6 +69,12 @@ private class AndroidAudioPlayer(
             player.setOnPreparedListener { ready ->
                 isPrepared = true
                 if (ready.duration > 0) durationMs = ready.duration.toLong()
+
+                // Play was requested while loading: start now that the file is ready.
+                if (playWhenReady) {
+                    playWhenReady = false
+                    play()
+                }
             }
             player.setOnCompletionListener { finished ->
                 isPlaying = false
@@ -74,6 +85,7 @@ private class AndroidAudioPlayer(
             player.setOnErrorListener { _, _, _ ->
                 hasError = true
                 isPlaying = false
+                playWhenReady = false
                 true
             }
             player.prepareAsync()
@@ -83,12 +95,20 @@ private class AndroidAudioPlayer(
     }
 
     override fun togglePlayPause() {
-        if (isPlaying) pause() else play()
+        // While the file is still loading, tapping again cancels the pending play.
+        if (isPlaying || playWhenReady) pause() else play()
     }
 
     private fun play() {
         val player = mediaPlayer ?: return
-        if (!isPrepared || hasError) return
+        if (hasError) return
+
+        if (!isPrepared) {
+            // Still loading: remember that playing was asked for. onPrepared starts it.
+            playWhenReady = true
+            return
+        }
+
         if (!requestFocus()) return
         try {
             player.start()
@@ -99,6 +119,8 @@ private class AndroidAudioPlayer(
     }
 
     override fun pause() {
+        playWhenReady = false
+
         val player = mediaPlayer
         if (player != null && isPrepared && isPlaying) {
             try {
@@ -140,6 +162,7 @@ private class AndroidAudioPlayer(
     }
 
     fun release() {
+        playWhenReady = false
         isPlaying = false
         abandonFocus()
         mediaPlayer?.release()

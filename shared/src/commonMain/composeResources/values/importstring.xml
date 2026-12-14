@@ -1,0 +1,15 @@
+<resources>
+    <!-- Import screen -->
+    <string name="import_title">Import audio</string>
+    <string name="import_heading">Let’s hear it.</string>
+    <string name="import_description">Choose a recording. We’ll take it from here.</string>
+    <string name="import_choose_title">Choose an audio file</string>
+    <string name="import_choose_caption">Browse your device for a recording.</string>
+    <string name="import_formats">MP3 · WAV · M4A · AAC · FLAC</string>
+    <string name="import_record_title">Record something</string>
+    <string name="import_record_caption">Start with your voice</string>
+    <string name="import_files_title">My files</string>
+    <string name="import_files_caption">Pick up where you left off</string>
+    <string name="import_or">JUST EXPLORING?</string>
+    <string name="import_note">Your audio stays on your device. Nothing is uploaded.</string>
+</resources>
