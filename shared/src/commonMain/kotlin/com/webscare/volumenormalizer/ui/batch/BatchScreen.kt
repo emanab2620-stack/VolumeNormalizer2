@@ -1,4 +1,3 @@
-
 package com.webscare.volumenormalizer.ui.batch
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.webscare.volumenormalizer.LocalAdsController
 import com.webscare.volumenormalizer.analyzeAudio
 import com.webscare.volumenormalizer.formatLufs
 import com.webscare.volumenormalizer.planGain
@@ -76,6 +76,13 @@ import kotlin.math.roundToInt
 private const val DEFAULT_TARGET_LUFS = -16
 private val TargetPresets = listOf(-18, -16, -14)
 
+/**
+ * true  = Batch chalane se pehle rewarded ad (ya subscription) chahiye (PDF ke mutabiq, final hona chahiye).
+ * false = lock band, sirf testing ke liye (jab tak ads Firebase mein register nahi hote).
+ * Handoff se pehle isay true kar dena.
+ */
+private const val BATCH_LOCK_ENABLED = true
+
 private const val BATCH_TITLE = "Batch"
 private const val BATCH_TOOL_LABEL = "Tool"
 private const val BATCH_TOOL_VALUE = "Normalize"
@@ -96,6 +103,11 @@ private const val BATCH_PROCESSING = "Processing"
 private const val BATCH_FAILED = "Could not read this file"
 private const val BATCH_SAVED = "Saved"
 private const val BATCH_REMOVE = "Remove"
+
+private const val BATCH_LOCKED_TEXT = "Batch is a premium feature. Watch a short ad to unlock it for one batch."
+private const val BATCH_WATCH_AD = "Watch an ad to unlock (one use)"
+private const val BATCH_SUBSCRIBE = "Subscribe instead"
+private const val BATCH_AD_UNAVAILABLE = "No ad is available right now. Please try again in a moment."
 
 enum class BatchStatus {
     Queued,
@@ -127,8 +139,11 @@ fun BatchRoute(
     onSaveFile: (BatchSavedFileEntity) -> Unit,
     onDeleteSavedFile: (String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSubscribeClick: () -> Unit = {}
 ) {
+    val ads = LocalAdsController.current
+
     var files by remember { mutableStateOf(emptyList<BatchFile>()) }
     var problems by remember { mutableStateOf(emptyList<RejectedAudio>()) }
 
@@ -142,6 +157,10 @@ fun BatchRoute(
     var currentIndex by remember { mutableStateOf(0) }
     var fileProgress by remember { mutableStateOf(0f) }
     var batchJob by remember { mutableStateOf<Job?>(null) }
+
+    // Rewarded ad se milne wala ek baar ka unlock; reward sirf onRewarded se milta hai
+    var unlocked by remember { mutableStateOf(!BATCH_LOCK_ENABLED) }
+    var adMessage by remember { mutableStateOf<String?>(null) }
 
     val processor = rememberAudioProcessor()
     val decoder = rememberAudioDecoder()
@@ -441,6 +460,8 @@ fun BatchRoute(
         currentFile = currentIndex + 1,
         totalFiles = queueSize,
         filePercent = (fileProgress * 100f).roundToInt(),
+        locked = !unlocked,
+        adMessage = adMessage,
         onBack = onBack,
         onAddFilesClick = { audioPicker.launch() },
         onRemoveFile = { id ->
@@ -456,7 +477,19 @@ fun BatchRoute(
             protectPeaks = it
             resetResults()
         },
-        onProcessClick = { startBatch() },
+        onProcessClick = {
+            // Ek baar ka unlock yahin kharch hota hai
+            unlocked = !BATCH_LOCK_ENABLED
+            startBatch()
+        },
+        onWatchAdClick = {
+            adMessage = null
+            ads.showRewardedUnlock(
+                onRewarded = { unlocked = true },
+                onUnavailable = { adMessage = BATCH_AD_UNAVAILABLE }
+            )
+        },
+        onSubscribeClick = onSubscribeClick,
         onRetryClick = { id -> startBatch(only = id) },
         onSaveClick = { saveAllFiles() },
         onCancelClick = { cancelBatch() },
@@ -496,7 +529,11 @@ fun BatchScreen(
     onSaveClick: () -> Unit,
     onCancelClick: () -> Unit,
     onNewBatchClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    locked: Boolean = false,
+    adMessage: String? = null,
+    onWatchAdClick: () -> Unit = {},
+    onSubscribeClick: () -> Unit = {}
 ) {
     var showTargetSheet by remember { mutableStateOf(false) }
 
@@ -710,6 +747,35 @@ fun BatchScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                         }
+                    )
+                }
+
+                locked -> AppFooter {
+                    // Pehle batao reward kya hai, phir buttons (PDF ka rule)
+                    Text(
+                        text = BATCH_LOCKED_TEXT,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = AppColors.Muted
+                    )
+
+                    if (adMessage != null) {
+                        Text(
+                            text = adMessage,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = AppColors.Danger
+                        )
+                    }
+
+                    PrimaryButton(
+                        text = BATCH_WATCH_AD,
+                        onClick = onWatchAdClick
+                    )
+
+                    GhostButton(
+                        text = BATCH_SUBSCRIBE,
+                        onClick = onSubscribeClick
                     )
                 }
 

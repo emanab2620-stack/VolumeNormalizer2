@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -374,9 +375,11 @@ fun App() {
 
         val homeContent: @Composable () -> Unit = {
             Column(modifier = Modifier.fillMaxSize()) {
-                HomeScreen(onSelectAudio = { pendingTool = null; screen = AppScreen.Import }, onToolClick = { tool -> if (tool == HomeTool.Batch) screen = AppScreen.Batch else { pendingTool = tool; screen = AppScreen.Import } }, onMyFiles = { screen = AppScreen.MyFiles }, onSettings = { screen = AppScreen.Settings }, recentFiles = homeRecent, onRecentClick = { item -> storedRecent.firstOrNull { it.uri == item.id }?.let { openRecent(it) } })
+                Box(modifier = Modifier.weight(1f)) {
+                    HomeScreen(onSelectAudio = { pendingTool = null; screen = AppScreen.Import }, onToolClick = { tool -> if (tool == HomeTool.Batch) screen = AppScreen.Batch else { pendingTool = tool; screen = AppScreen.Import } }, onMyFiles = { screen = AppScreen.MyFiles }, onSettings = { screen = AppScreen.Settings }, recentFiles = homeRecent, onRecentClick = { item -> storedRecent.firstOrNull { it.uri == item.id }?.let { openRecent(it) } })
+                }
                 // FIX 3: banner sirf factory mein ek baar load hota hai, fixed height reserve (layout jump nahi)
-                ads.HomeBanner(modifier = Modifier.fillMaxWidth().height(60.dp))
+                ads.HomeBanner(modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(60.dp))
             }
         }
 

@@ -18,6 +18,12 @@ interface AdsController {
     /** File picker / save picker / share sheet kholne se pehle call karo. */
     fun suppressNextReturnAppOpen()
 
+    /**
+     * unlock_rewarded: rewarded ad dikhata hai. Reward SIRF onRewarded se milta hai.
+     * Ad na aaye / reward ke baghair band ho to onUnavailable chalta hai (feature locked rehta hai).
+     */
+    fun showRewardedUnlock(onRewarded: () -> Unit, onUnavailable: () -> Unit)
+
     /** Settings mein "Privacy options" row tab dikhani hai jab ye true ho. */
     fun isPrivacyOptionsRequired(): Boolean
 
@@ -41,6 +47,7 @@ object NoOpAdsController : AdsController {
     override fun runSplashAd(onFinished: () -> Unit) = onFinished()
     override fun showExportInterstitial(onFinished: () -> Unit) = onFinished()
     override fun suppressNextReturnAppOpen() = Unit
+    override fun showRewardedUnlock(onRewarded: () -> Unit, onUnavailable: () -> Unit) = onUnavailable()
     override fun isPrivacyOptionsRequired(): Boolean = false
     override fun showPrivacyOptions() = Unit
 

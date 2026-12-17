@@ -37,14 +37,6 @@ import com.webscare.volumenormalizer.ui.components.screenTint
 private const val SPLASH_TITLE = "Volume Normalizer"
 private const val SPLASH_TAGLINE = "Clearer audio. Better listening."
 
-/**
- * Splash: five bars that breathe, the app name and one line of text,
- * centred with 24dp between the bars and the text and 4dp between the two text lines.
- *
- * Ads ke liye: splash ab fixed delay ya tap se nahi nikalti. [onContinue] screen dikhte hi
- * ek baar chalta hai; App.kt usme consent + splash_app_open ad chalati hai aur splash se
- * sirf us ad ke callback mein nikalti hai (ad na ho / fail ho / timeout ho tab bhi callback aata hai).
- */
 @Composable
 fun SplashScreen(
     onContinue: () -> Unit,
@@ -112,7 +104,6 @@ private fun SplashBars(color: Color, modifier: Modifier = Modifier) {
         )
     }
 
-    // x, y and height in viewBox units; every bar is 4 wide with a corner radius of 2.
     val bars = listOf(
         Triple(0f, 11f, 10f),
         Triple(7.5f, 5f, 22f),
